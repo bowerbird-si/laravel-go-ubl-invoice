@@ -16,6 +16,10 @@ type Config struct {
 	// MaxAttachmentBytes bounds files read via Attachment.FilePath during XML
 	// generation (defaults to ublinvoice.DefaultMaxAttachmentBytes).
 	MaxAttachmentBytes int64
+	// AllowFileAttachments controls whether Attachment.FilePath may read local
+	// files in Laravel applications. Defaults to false; use Attachment.Base64Content
+	// for user-provided files or opt in explicitly.
+	AllowFileAttachments bool
 	// Limits bounds untrusted UBL XML parsing (defaults to ublinvoice.DefaultLimits()).
 	Limits ublinvoice.Limits
 }
@@ -72,10 +76,11 @@ func (c Config) normalized() Config {
 
 func (c Config) generatorOptions(overrides []ublinvoice.GeneratorOption) []ublinvoice.GeneratorOption {
 	n := c.normalized()
-	opts := make([]ublinvoice.GeneratorOption, 0, 2+len(overrides))
+	opts := make([]ublinvoice.GeneratorOption, 0, 3+len(overrides))
 	opts = append(opts,
 		ublinvoice.WithCurrency(n.CurrencyID),
 		ublinvoice.WithMaxAttachmentBytes(n.MaxAttachmentBytes),
+		ublinvoice.WithAllowFileAttachments(n.AllowFileAttachments),
 	)
 	opts = append(opts, overrides...)
 	return opts

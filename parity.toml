@@ -5,37 +5,493 @@ schema = 1
 [upstream]
 package = "num-num/ubl-invoice"
 version = "2.4.1"
-commit = "30fc1d9a1a8bd347630052addd6405942a1f0103"     # the full commit SHA of that release
+commit = "30fc1d9a1a8bd347630052addd6405942a1f0103"
 license = "MIT"
 url = "https://github.com/num-num/ubl-invoice"
 
-[environment]
-# The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
-image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65fbb475cc0d2f75240e49a20584712bbe155b033814"
-php = "8.4"
-
-[environment.packages]
-"num-num/ubl-invoice" = "v2.4.1"
-
-[regenerate]
-setup = "install-php-extensions @composer >/dev/null"
-command = "conformance/generate.sh"
-outputs = ["conformance/fixtures"]
-
 [fixtures]
-count = 0
-source = "self"
+# The fixtures come from their owner, the Rust port of num-num/ubl-invoice.
+# `scripts/kit parity sync` copies them into `path`; ability ids are shared.
+count = 60
+source = "github.com/bowerbird-si/laravel-rust-ubl-invoice@49dab97b49dd7cdf0f3e9b0630c4f79e5b0ba820:conformance/fixtures"
+path = "testdata/conformance"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-15
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
+# ---------------------------------------------------------------------------
+# Generator & XML serialization
+# ---------------------------------------------------------------------------
+
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of num-num/ubl-invoice"
-status = "planned"
+id = "generator.invoice"
+upstream = "Generator::invoice(Invoice $invoice, $currencyId = 'EUR')"
+status = "covered"
 core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "generator_test.go::TestGeneratorConcurrentCurrencies",
+  "testdata/conformance/write.json#write-invoice-simple",
+]
+
+[[ability]]
+id = "generator.credit_note"
+upstream = "Generator::creditNote(CreditNote $creditNote, $currencyId = 'EUR')"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-credit-note-simple",
+  "testdata/conformance/write.json#write-credit-note-self-billing",
+]
+
+[[ability]]
+id = "generator.debit_note"
+upstream = "Generator::debitNote(DebitNote $debitNote, $currencyId = 'EUR')"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-debit-note-simple",
+]
+
+[[ability]]
+id = "generator.xml_escaping"
+upstream = "Sabre XML serialization escaping and formatting"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-xml-escaping-and-edge-cases",
+]
+
+[[ability]]
+id = "invoice.ubl_version_and_headers"
+upstream = "Invoice header fields (UBLVersionID, CustomizationID, ProfileID, ID, CopyIndicator, IssueDate, IssueTime, DueDate, InvoiceTypeCode, Note, TaxPointDate, DocumentCurrencyCode, TaxCurrencyCode, BuyerReference, AccountingCostCode)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-invoice-ubl22-usd",
+  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+]
+
+[[ability]]
+id = "profile.en16931_peppol_bis3"
+upstream = "EN 16931 and Peppol BIS Billing 3.0 full invoice profile serialization"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+]
+
+[[ability]]
+id = "credit_note.self_billing"
+upstream = "CreditNote with InvoiceTypeCode::SELF_BILLING_CREDIT_NOTE (261)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "conformance_test.go::TestConformanceRead",
+  "testdata/conformance/write.json#write-credit-note-self-billing",
+  "testdata/conformance/read.json#read-credit-note-self-billing",
+]
+
+# ---------------------------------------------------------------------------
+# Reader & XML deserialization
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "reader.parse_invoice"
+upstream = "Reader::ubl()->parse() for UBL Invoice"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceRead",
+  "testdata/conformance/read.json#read-invoice-en16931-peppol-full",
+  "testdata/conformance/read.json#read-xml-escaping-and-edge-cases",
+]
+
+[[ability]]
+id = "reader.parse_credit_note"
+upstream = "Reader::ubl()->parse() for UBL CreditNote"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceRead",
+  "testdata/conformance/read.json#read-credit-note-simple",
+  "testdata/conformance/read.json#read-credit-note-self-billing",
+]
+
+[[ability]]
+id = "reader.parse_debit_note"
+upstream = "Reader::ubl()->parse() for UBL DebitNote (cac:RequestedMonetaryTotal and cac:DebitNoteLine)"
+status = "diverged"
+core = true
+reason = "Reads cac:RequestedMonetaryTotal (falling back to cac:LegalMonetaryTotal) and optional cac:TaxTotal so generated UBL 2.1 DebitNote documents round-trip cleanly."
+tests = [
+  "conformance_test.go::TestConformanceRead",
+  "generator_test.go::TestGenerateAndRoundTripDebitNote",
+  "testdata/conformance/read.json#read-debit-note-simple",
+  "testdata/conformance/read.json#read-debit-note-with-tax",
+]
+
+[[ability]]
+id = "reader.commodity_code_fallback"
+upstream = "CommodityClassification::xmlDeserialize() accepts cbc:ItemClassificationCode or legacy cbc:CommodityCode"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceRead",
+  "testdata/conformance/read.json#read-ubl20-commodity-code-and-tax-currency",
+]
+
+[[ability]]
+id = "reader.limits_and_dtd"
+upstream = "Reader::ubl() XML parser configuration"
+status = "diverged"
+core = true
+reason = "Enforces configurable Limits (MaxBytes, MaxDepth, MaxElements, MaxAttributes, and MaxTokenBytes) and rejects DOCTYPE/DTD directives and unknown XML entity references instead of exposing a Sabre\\Xml\\Service."
+tests = [
+  "reader_test.go::TestReaderRejectsUnsafeXMLDirectives",
+  "reader_test.go::TestReaderEnforcesResourceLimits",
+]
+
+[[ability]]
+id = "reader.helper"
+upstream = "ReaderHelper (getTag, getTagValue, getArrayValue on Doctrine ArrayCollection)"
+status = "diverged"
+core = false
+reason = "Parses XML directly through a bounded namespace-aware streaming reader into typed Go structs rather than exposing Doctrine ArrayCollection traversal helpers."
+tests = [
+  "conformance_test.go::TestConformanceRead",
+]
+
+[[ability]]
+id = "reader.roundtrip_field_fixes"
+upstream = "Deserialization of optional IssueTime, CopyIndicator='false', PayableRoundingAmount, line unitCode attributes, DeliveryLocation/DeliveryParty, AccountingContact, Contact ID, ProjectReference, and AdditionalItemProperty"
+status = "diverged"
+core = false
+reason = "Leaves missing IssueTime as nil, parses CopyIndicator 'false' as false, reads cbc:PayableRoundingAmount into PayableRoundingAmount, reads unitCode/unitCodeListID from quantity attributes, and decodes DeliveryLocation, DeliveryParty, AccountingContact, Contact ID, ProjectReference, and AdditionalItemProperty entries."
+tests = [
+  "conformance_test.go::TestConformanceRead",
+  "testdata/conformance/read.json#read-invoice-en16931-peppol-full",
+  "testdata/conformance/read.json#read-ubl20-commodity-code-and-tax-currency",
+]
+
+# ---------------------------------------------------------------------------
+# Parties, addresses, contacts, tax, payment, items, references & periods
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "model.parties_and_addresses"
+upstream = "AccountingParty, Party (with EndpointID 4-digit padding and PartyIdentification schemeID/schemeName), PayeeParty, Address, AddressLine, Country, Contact, LegalEntity, PartyTaxScheme"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "conformance_test.go::TestConformanceRead",
+  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+  "testdata/conformance/write.json#write-xml-escaping-and-edge-cases",
+]
+
+[[ability]]
+id = "model.taxes_and_monetary_totals"
+upstream = "TaxTotal, TaxSubTotal, TaxCategory, ClassifiedTaxCategory, TaxScheme, LegalMonetaryTotal"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+  "testdata/conformance/write.json#write-xml-escaping-and-edge-cases",
+]
+
+[[ability]]
+id = "model.payment_and_delivery"
+upstream = "PaymentMeans, PayeeFinancialAccount, FinancialInstitutionBranch, PaymentMandate, PaymentTerms, Delivery"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "conformance_test.go::TestConformanceRead",
+  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+]
+
+[[ability]]
+id = "settlement_period.serialize"
+upstream = "SettlementPeriod (StartDate, EndDate, DurationMeasure)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-settlement-period-start-only",
+  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+]
+
+[[ability]]
+id = "model.items_lines_and_allowances"
+upstream = "InvoiceLine, CreditNoteLine, DebitNoteLine, Item, AdditionalItemProperty, CommodityClassification, Price, AllowanceCharge"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "conformance_test.go::TestConformanceRead",
+  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+]
+
+[[ability]]
+id = "model.references_and_periods"
+upstream = "AdditionalDocumentReference, BillingReference, InvoiceDocumentReference, OrderReference, OrderLineReference, ContractDocumentReference, DespatchDocumentReference, ReceiptDocumentReference, OriginatorDocumentReference, ProjectReference, InvoicePeriod"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "conformance_test.go::TestConformanceRead",
+  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+]
+
+[[ability]]
+id = "attachment.file_path"
+upstream = "Attachment (filePath, base64Content, externalReference, getFilePathMimeType)"
+status = "diverged"
+core = true
+reason = "Supports inline bytes via Attachment.Base64Content, caps local file reads by MaxAttachmentBytes and AllowFileAttachments (disabled by default in the Laravel adapter), and detects MIME types via file extensions and magic bytes rather than libmagic."
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "generator_test.go::TestAttachmentFilePathAndLimit",
+  "laravelublinvoice/package_test.go::TestAllowFileAttachmentsDefaultDisabledAndOptIn",
+  "testdata/conformance/write.json#write-attachment-file-path",
+]
+
+# ---------------------------------------------------------------------------
+# Validation rules (12 classes)
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "invoice.validate"
+upstream = "Invoice::validate() required-field checks"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-invoice-missing-id",
+  "testdata/conformance/validation.json#validate-invoice-missing-issue-date",
+  "testdata/conformance/validation.json#validate-invoice-missing-type-code",
+  "testdata/conformance/validation.json#validate-invoice-missing-supplier",
+  "testdata/conformance/validation.json#validate-invoice-missing-customer",
+  "testdata/conformance/validation.json#validate-invoice-missing-lines",
+  "testdata/conformance/validation.json#validate-invoice-missing-monetary-total",
+]
+
+[[ability]]
+id = "attachment.validate"
+upstream = "Attachment::validate()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-attachment-empty",
+  "testdata/conformance/validation.json#validate-attachment-base64-no-mime",
+  "testdata/conformance/validation.json#validate-attachment-missing-file",
+]
+
+[[ability]]
+id = "billing_reference.validate"
+upstream = "BillingReference::validate()"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-billing-reference-missing-doc",
+]
+
+[[ability]]
+id = "invoice_document_reference.validate"
+upstream = "InvoiceDocumentReference::validate()"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-invoice-doc-ref-missing-id",
+]
+
+[[ability]]
+id = "invoice_period.validate"
+upstream = "InvoicePeriod::validate()"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-invoice-period-empty",
+]
+
+[[ability]]
+id = "order_line_reference.validate"
+upstream = "OrderLineReference::validate()"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-order-line-ref-missing-id",
+]
+
+[[ability]]
+id = "party_tax_scheme.validate"
+upstream = "PartyTaxScheme::validate()"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-party-tax-scheme-missing-scheme",
+]
+
+[[ability]]
+id = "settlement_period.validate"
+upstream = "SettlementPeriod::validate() (BR-CO-19)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-settlement-period-empty",
+]
+
+[[ability]]
+id = "tax_category.validate"
+upstream = "TaxCategory::validate()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-tax-category-missing-id",
+]
+
+[[ability]]
+id = "classified_tax_category.validate"
+upstream = "ClassifiedTaxCategory::validate()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-classified-tax-category-missing-id",
+]
+
+[[ability]]
+id = "tax_subtotal.validate"
+upstream = "TaxSubTotal::validate()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-tax-subtotal-missing-taxable",
+  "testdata/conformance/validation.json#validate-tax-subtotal-missing-tax",
+  "testdata/conformance/validation.json#validate-tax-subtotal-missing-category",
+]
+
+[[ability]]
+id = "tax_total.validate"
+upstream = "TaxTotal::validate()"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceValidation",
+  "testdata/conformance/validation.json#validate-tax-total-missing-amount",
+]
+
+# ---------------------------------------------------------------------------
+# Number formatting, Schema, and Code lists
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "number_formatter.format"
+upstream = "NumberFormatter::format($number, $decimals, $decimalSeparator, $thousandsSeparator)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceNumberFormatter",
+  "testdata/conformance/number_formatter.json#nf-zero-auto",
+  "testdata/conformance/number_formatter.json#nf-trailing-zeros-auto",
+  "testdata/conformance/number_formatter.json#nf-round-two",
+  "testdata/conformance/number_formatter.json#nf-custom-separators",
+]
+
+[[ability]]
+id = "schema.constants"
+upstream = "Schema::INVOICE, CREDITNOTE, DEBITNOTE, CBC, CAC"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCodeLists",
+  "testdata/conformance/codelists.json#codelist-schema",
+]
+
+[[ability]]
+id = "codelist.invoice_type_code"
+upstream = "InvoiceTypeCode constants (7 UNCL1001 codes)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCodeLists",
+  "testdata/conformance/codelists.json#codelist-invoice-type-code",
+]
+
+[[ability]]
+id = "codelist.uncl5305"
+upstream = "UNCL5305 constants (11 tax category codes)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCodeLists",
+  "testdata/conformance/codelists.json#codelist-uncl5305",
+]
+
+[[ability]]
+id = "codelist.uncl4461"
+upstream = "UNCL4461 constants (82 payment means codes)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCodeLists",
+  "testdata/conformance/codelists.json#codelist-uncl4461",
+]
+
+[[ability]]
+id = "codelist.unit_code"
+upstream = "UnitCode constants (16 UNECE Rec 20 unit codes)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCodeLists",
+  "testdata/conformance/codelists.json#codelist-unit-code",
+]
+
+[[ability]]
+id = "codelist.eas_code"
+upstream = "EASCode constants (89 Peppol EAS scheme codes)"
+status = "covered"
+core = true
+tests = [
+  "conformance_test.go::TestConformanceCodeLists",
+  "testdata/conformance/codelists.json#codelist-eas-code",
+]
+
+[[ability]]
+id = "codelist.icd_code"
+upstream = "ICDCode constants (233 ISO 6523 ICD scheme codes)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceCodeLists",
+  "testdata/conformance/codelists.json#codelist-icd-code",
+]
+
+[[ability]]
+id = "codelist.vat_exemption_code"
+upstream = "VatExemptionCode constants (57 CEF VATEX codes)"
+status = "covered"
+core = false
+tests = [
+  "conformance_test.go::TestConformanceCodeLists",
+  "testdata/conformance/codelists.json#codelist-vat-exemption-code",
+]

@@ -31,20 +31,21 @@
 ### 3. XML injection during generation
 
 - **Threat:** Unescaped `<`, `>`, `&`, `"`, or control characters in invoice fields (party names, notes, item descriptions, attributes) could break XML well-formedness or inject elements/attributes.
-- **Mitigation:** `xmlWriter` escapes all element character data (`&`, `<`, `>`, `\r`) and attribute values (`&`, `<`, `>`, `"`, `\r`, `\n`, `\t`). Element tag names and attribute names in core serialization are fixed constants, except caller-supplied `XMLAttr` slices on `LegalEntity`, `Item`, `PaymentMeans`, and `TaxCategory` which callers control.
+- **Mitigation:** `xmlWriter` escapes all element character data (`&`, `<`, `>`, `"`, `\r`) and attribute values (`&`, `<`, `>`, `"`, `\r`, `\n`, `\t`). Element tag names and attribute names in core serialization are fixed constants, except caller-supplied `XMLAttr` slices on `LegalEntity`, `Item`, `PaymentMeans`, and `TaxCategory` which callers control.
 
 ### 4. Arbitrary file read and OOM via `Attachment.FilePath`
 
 - **Threat:** If an application populates `Attachment.FilePath` from untrusted user input, serializing the invoice could read arbitrary server files, block on a FIFO/device, or exhaust memory on a large file.
 - **Mitigation:**
   - `Reader` never populates `Attachment.FilePath` from XML input; parsed embedded binaries only populate `Base64Content`, `FileName`, and `MimeType`.
-  - `Generator` rejects NUL bytes in `FilePath`, checks `os.Stat` to require a regular file (`Mode().IsRegular()`), and bounds reads to `MaxAttachmentBytes` (default 25 MiB) using `io.LimitReader` (`ErrAttachmentTooLarge`).
+  - `Generator` supports disabling filesystem reads altogether via `WithAllowFileAttachments(false)` (`ErrAttachmentIO`). In the Laravel adapter, `Config.AllowFileAttachments` defaults to `false`, requiring explicit opt-in before `Attachment.FilePath` can read local files.
+  - When enabled, `Generator` rejects NUL bytes in `FilePath`, checks `os.Stat` to require a regular file (`Mode().IsRegular()`), and bounds reads to `MaxAttachmentBytes` (default 25 MiB) using `io.LimitReader` (`ErrAttachmentTooLarge`).
   - Applications must never pass untrusted user-controlled paths to `Attachment.FilePath`; use `Base64Content` with validated bytes instead.
 
 ### 5. HTTP response header injection (Laravel adapter)
 
 - **Threat:** A caller-supplied filename containing CR/LF, quotes, or path separators in `Content-Disposition` could corrupt headers or mislead browsers.
-- **Mitigation:** The Laravel adapter sanitizes download filenames (stripping directory components, control characters, quotes, and backslashes) and sets `Content-Type: application/xml; charset=utf-8` plus `X-Content-Type-Options: nosniff`.
+- **Mitigation:** The Laravel adapter sanitizes download filenames to printable ASCII (stripping directory components, non-ASCII bytes, control characters, quotes, and backslashes) and sets `Content-Type: application/xml; charset=utf-8` plus `X-Content-Type-Options: nosniff`.
 
 ### 6. Non-finite floating-point values
 

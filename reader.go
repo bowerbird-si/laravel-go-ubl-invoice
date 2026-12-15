@@ -392,13 +392,16 @@ func (r *Reader) parseBounded(src io.Reader, limits Limits) (*Document, error) {
 				return nil, fmt.Errorf("%w: element %s has %d attributes (limit %d)", ErrAttributeLimitExceeded, t.Name.Local, len(t.Attr), limits.MaxAttributes)
 			}
 
+			if len(t.Name.Local) > limits.MaxTokenBytes {
+				return nil, fmt.Errorf("%w: element name exceeds %d bytes", ErrTokenTooLarge, limits.MaxTokenBytes)
+			}
 			var attrs []XMLAttr
 			for _, a := range t.Attr {
 				// Skip xmlns namespace declarations from model attribute slices.
 				if a.Name.Space == "xmlns" || (a.Name.Space == "" && a.Name.Local == "xmlns") {
 					continue
 				}
-				if len(a.Value) > limits.MaxTokenBytes {
+				if len(a.Name.Local)+len(a.Value) > limits.MaxTokenBytes {
 					return nil, fmt.Errorf("%w: attribute %s exceeds %d bytes", ErrTokenTooLarge, a.Name.Local, limits.MaxTokenBytes)
 				}
 				attrs = append(attrs, XMLAttr{Name: a.Name.Local, Value: a.Value})

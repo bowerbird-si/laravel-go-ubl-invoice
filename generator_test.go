@@ -425,6 +425,41 @@ func TestAttachmentFilePathAndLimit(t *testing.T) {
 	if !errors.Is(err, ErrAttachmentTooLarge) {
 		t.Fatalf("expected ErrAttachmentTooLarge, got %v", err)
 	}
+
+	// Enforce WithAllowFileAttachments(false).
+	_, err = GenerateInvoice(inv, WithAllowFileAttachments(false))
+	if !errors.Is(err, ErrAttachmentIO) {
+		t.Fatalf("expected ErrAttachmentIO when file attachments disabled, got %v", err)
+	}
+}
+
+func TestGeneratorConcurrentCurrencies(t *testing.T) {
+	currencies := []string{"EUR", "USD", "GBP", "CHF"}
+	errCh := make(chan error, len(currencies)*4)
+	for _, cur := range currencies {
+		for i := 0; i < 4; i++ {
+			cur := cur
+			go func() {
+				inv := buildSyntheticInvoice()
+				inv.DocumentCurrencyCode = Ptr(cur)
+				out, err := GenerateInvoice(inv, WithCurrency(cur))
+				if err != nil {
+					errCh <- err
+					return
+				}
+				if !strings.Contains(out, `currencyID="`+cur+`"`) {
+					errCh <- errors.New("missing expected currencyID " + cur)
+					return
+				}
+				errCh <- nil
+			}()
+		}
+	}
+	for i := 0; i < len(currencies)*4; i++ {
+		if err := <-errCh; err != nil {
+			t.Fatalf("concurrent generate failed: %v", err)
+		}
+	}
 }
 
 func TestValidationErrors(t *testing.T) {

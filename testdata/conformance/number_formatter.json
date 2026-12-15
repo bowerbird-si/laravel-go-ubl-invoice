@@ -1,0 +1,187 @@
+{
+    "generated_by": {
+        "format_version": 1,
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "packages": {
+            "doctrine/collections": "2.6.0",
+            "nesbot/carbon": "3.15.2",
+            "num-num/ubl-invoice": "v2.4.1",
+            "sabre/xml": "4.1.0"
+        }
+    },
+    "group": "number_formatter",
+    "cases": [
+        {
+            "id": "nf-zero-auto",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 0,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "0"
+            }
+        },
+        {
+            "id": "nf-zero-two",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 0,
+                "decimals": 2
+            },
+            "expected": {
+                "status": "ok",
+                "value": "0.00"
+            }
+        },
+        {
+            "id": "nf-tenth-auto",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 0.1,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "0.1"
+            }
+        },
+        {
+            "id": "nf-trailing-zeros-auto",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 0.12005,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "0.12005"
+            }
+        },
+        {
+            "id": "nf-seven-decimals-auto",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1.2345678,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "1.2345678"
+            }
+        },
+        {
+            "id": "nf-six-decimals-auto",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1.236789,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "1.236789"
+            }
+        },
+        {
+            "id": "nf-round-two",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1.236789,
+                "decimals": 2
+            },
+            "expected": {
+                "status": "ok",
+                "value": "1.24"
+            }
+        },
+        {
+            "id": "nf-int-two",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1,
+                "decimals": 2
+            },
+            "expected": {
+                "status": "ok",
+                "value": "1.00"
+            }
+        },
+        {
+            "id": "nf-whole-float-auto",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "1"
+            }
+        },
+        {
+            "id": "nf-negative-round-two",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": -12.346,
+                "decimals": 2
+            },
+            "expected": {
+                "status": "ok",
+                "value": "-12.35"
+            }
+        },
+        {
+            "id": "nf-custom-separators",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 12345.6,
+                "decimals": 2,
+                "decimal_separator": ",",
+                "thousands_separator": "."
+            },
+            "expected": {
+                "status": "ok",
+                "value": "12.345,60"
+            }
+        },
+        {
+            "id": "nf-large-auto",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1000000.5,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "1000000.5"
+            }
+        },
+        {
+            "id": "nf-two-point-one-fixed",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 2.1,
+                "decimals": 2
+            },
+            "expected": {
+                "status": "ok",
+                "value": "2.10"
+            }
+        }
+    ]
+}

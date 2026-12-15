@@ -1,0 +1,1081 @@
+{
+    "generated_by": {
+        "format_version": 1,
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "packages": {
+            "doctrine/collections": "2.6.0",
+            "nesbot/carbon": "3.15.2",
+            "num-num/ubl-invoice": "v2.4.1",
+            "sabre/xml": "4.1.0"
+        }
+    },
+    "group": "read",
+    "cases": [
+        {
+            "id": "read-invoice-simple",
+            "ability": "reader.parse_invoice",
+            "op": "read.from_write_case",
+            "input": {
+                "write_case_id": "write-invoice-simple"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "TypeError",
+                "message": "NumNum\\UBL\\Invoice::setTaxTotal(): Argument #1 ($taxTotal) must be of type NumNum\\UBL\\TaxTotal, null given, called in vendor/num-num/ubl-invoice/src/Invoice.php on line 1124"
+            },
+            "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n   <cac:PostalAddress>\n    <cbc:StreetName>Example Street 1</cbc:StreetName>\n    <cbc:CityName>Exampleville</cbc:CityName>\n    <cbc:PostalZone>9999</cbc:PostalZone>\n    <cac:Country>\n     <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n    </cac:Country>\n   </cac:PostalAddress>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n   <cac:PostalAddress>\n    <cbc:StreetName>Sample Lane 42</cbc:StreetName>\n    <cbc:CityName>Testburg</cbc:CityName>\n    <cbc:PostalZone>8888</cbc:PostalZone>\n    <cac:Country>\n     <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n    </cac:Country>\n   </cac:PostalAddress>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"C62\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Description>Monthly advisory</cbc:Description>\n   <cbc:Name>Consulting Service</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n   <cbc:BaseQuantity unitCode=\"C62\">1</cbc:BaseQuantity>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n",
+            "notes": "No cac:TaxTotal present: PHP throws TypeError on non-nullable setTaxTotal; Rust accepts optional TaxTotal."
+        },
+        {
+            "id": "read-invoice-en16931-peppol-full",
+            "ability": "reader.parse_invoice",
+            "op": "read.from_write_case",
+            "input": {
+                "write_case_id": "write-invoice-en16931-peppol-full"
+            },
+            "expected": {
+                "status": "ok",
+                "document": {
+                    "kind": "Invoice",
+                    "ubl_version_id": "2.1",
+                    "customization_id": "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0",
+                    "profile_id": "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0",
+                    "id": "INV-2026-EN16931",
+                    "copy_indicator": true,
+                    "issue_date": "2026-01-20",
+                    "issue_time": "09:15:30",
+                    "due_date": "2026-02-19",
+                    "invoice_type_code": 380,
+                    "note": "EN 16931 full profile invoice",
+                    "tax_point_date": "2026-01-20",
+                    "document_currency_code": "EUR",
+                    "tax_currency_code": null,
+                    "accounting_cost_code": "ACC-100",
+                    "buyer_reference": "PO-BUYER-2026",
+                    "invoice_period": {
+                        "start_date": "2026-01-01",
+                        "end_date": "2026-01-31",
+                        "description_code": 35
+                    },
+                    "order_reference": {
+                        "id": "ORD-2026-001",
+                        "sales_order_id": "SO-2026-001",
+                        "issue_date": "2026-01-10"
+                    },
+                    "billing_reference": {
+                        "invoice_document_reference": {
+                            "original_invoice_id": "INV-2025-999",
+                            "issue_date": "2025-12-31"
+                        }
+                    },
+                    "contract_document_reference": "CTR-2026-01",
+                    "despatch_document_reference": "DESP-2026-01",
+                    "receipt_document_reference": "RCPT-2026-01",
+                    "originator_document_reference": "ORIG-2026-01",
+                    "project_reference": null,
+                    "additional_document_references": [
+                        {
+                            "id": "DOC-PDF-1",
+                            "document_type_code": "130",
+                            "document_type": "CommercialInvoice",
+                            "document_description": "Synthetic inline attachment",
+                            "attachment": {
+                                "base64_content": "JVBERi0xLjQKJSVFT0YK",
+                                "file_name": "invoice-2026.pdf",
+                                "mime_type": "application/pdf",
+                                "external_reference": null
+                            }
+                        },
+                        {
+                            "id": "DOC-EXT-2",
+                            "document_type_code": null,
+                            "document_type": null,
+                            "document_description": "External hosted copy",
+                            "attachment": {
+                                "base64_content": null,
+                                "file_name": null,
+                                "mime_type": null,
+                                "external_reference": "https://example.test/documents/INV-2026-EN16931.pdf"
+                            }
+                        },
+                        {
+                            "id": "DOC-BOTH-3",
+                            "document_type_code": null,
+                            "document_type": null,
+                            "document_description": null,
+                            "attachment": {
+                                "base64_content": "SGVsbG8gVUJMCg==",
+                                "file_name": "readme.txt",
+                                "mime_type": "text/plain",
+                                "external_reference": "https://example.test/documents/readme.txt"
+                            }
+                        }
+                    ],
+                    "accounting_supplier_party": {
+                        "supplier_assigned_account_id": "SUP-ACC-01",
+                        "party": {
+                            "endpoint_id": "0000000000",
+                            "endpoint_id_scheme_id": "0208",
+                            "party_identification_id": "SUP-ID-01",
+                            "party_identification_scheme_id": "0088",
+                            "party_identification_scheme_name": "GLN",
+                            "name": "Acme Example BV",
+                            "postal_address": {
+                                "street_name": "Example Street",
+                                "additional_street_name": "Suite 100",
+                                "building_number": "1A",
+                                "city_name": "Exampleville",
+                                "postal_zone": "9999",
+                                "country_subentity": "Example Province",
+                                "address_lines": [
+                                    "Floor 3",
+                                    "Gate B"
+                                ],
+                                "country": {
+                                    "identification_code": "BE",
+                                    "list_id": null
+                                }
+                            },
+                            "physical_location": {
+                                "street_name": "Warehouse Road 5",
+                                "additional_street_name": null,
+                                "building_number": null,
+                                "city_name": "Exampleville",
+                                "postal_zone": "9999",
+                                "country_subentity": null,
+                                "address_lines": [],
+                                "country": {
+                                    "identification_code": "BE",
+                                    "list_id": null
+                                }
+                            },
+                            "party_tax_scheme": {
+                                "registration_name": "Acme Example BV",
+                                "company_id": "BE0000000000",
+                                "tax_scheme": {
+                                    "id": "VAT",
+                                    "name": "Value Added Tax",
+                                    "tax_type_code": "VAT",
+                                    "currency_code": "EUR"
+                                }
+                            },
+                            "legal_entity": {
+                                "registration_name": "Acme Example BV",
+                                "company_id": "0000000000",
+                                "company_id_attributes": {
+                                    "schemeID": "0208"
+                                }
+                            },
+                            "contact": {
+                                "id": null,
+                                "name": "Jane Van Placeholder",
+                                "telephone": "+32 2 555 01 00",
+                                "telefax": "+32 2 555 01 01",
+                                "electronic_mail": "billing@supplier.example.test"
+                            }
+                        },
+                        "accounting_contact": null
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": "BE0000000001",
+                            "endpoint_id_scheme_id": "9925",
+                            "party_identification_id": "CUST-ID-01",
+                            "party_identification_scheme_id": "0208",
+                            "party_identification_scheme_name": null,
+                            "name": "Beta Example NV",
+                            "postal_address": {
+                                "street_name": "Sample Lane 42",
+                                "additional_street_name": null,
+                                "building_number": null,
+                                "city_name": "Testburg",
+                                "postal_zone": "8888",
+                                "country_subentity": null,
+                                "address_lines": [],
+                                "country": {
+                                    "identification_code": "BE",
+                                    "list_id": null
+                                }
+                            },
+                            "physical_location": null,
+                            "party_tax_scheme": {
+                                "registration_name": null,
+                                "company_id": "BE0000000001",
+                                "tax_scheme": {
+                                    "id": "VAT",
+                                    "name": null,
+                                    "tax_type_code": null,
+                                    "currency_code": null
+                                }
+                            },
+                            "legal_entity": {
+                                "registration_name": "Beta Example NV",
+                                "company_id": "0000000001",
+                                "company_id_attributes": []
+                            },
+                            "contact": {
+                                "id": null,
+                                "name": "Sam Example",
+                                "telephone": "+32 2 555 01 02",
+                                "telefax": null,
+                                "electronic_mail": "accounts@buyer.example.test"
+                            }
+                        },
+                        "accounting_contact": null
+                    },
+                    "payee_party": {
+                        "party_identification_id": "PAYEE-0001",
+                        "party_identification_scheme_id": "0088",
+                        "party_name": "Gamma Payee Example",
+                        "party_legal_entity_company_id": "0000000002",
+                        "party_legal_entity_company_scheme_id": null
+                    },
+                    "delivery": {
+                        "actual_delivery_date": "2026-01-18",
+                        "delivery_location_is_address": false,
+                        "delivery_party_is_party": false
+                    },
+                    "payment_means": [
+                        {
+                            "payment_means_code": "58",
+                            "payment_due_date": "2026-02-19",
+                            "instruction_id": "INSTR-01",
+                            "instruction_note": "SEPA credit transfer",
+                            "payment_id": "+++000/0000/00000+++",
+                            "payee_financial_account": {
+                                "id": "BE00000000000000",
+                                "name": "Acme Example Operating Account",
+                                "financial_institution_branch_id": "EXMPXX00"
+                            },
+                            "payment_mandate": null
+                        },
+                        {
+                            "payment_means_code": "59",
+                            "payment_due_date": null,
+                            "instruction_id": null,
+                            "instruction_note": null,
+                            "payment_id": "DD-REF-01",
+                            "payee_financial_account": null,
+                            "payment_mandate": {
+                                "id": "MANDATE-0001",
+                                "payee_financial_account_id": "NL00XXXX0000000000"
+                            }
+                        }
+                    ],
+                    "payment_terms": {
+                        "note": "Net 30 days; 2% discount within 10 days",
+                        "settlement_discount_percent": 2,
+                        "amount": 2,
+                        "settlement_period": {
+                            "start_date": "2026-01-20",
+                            "end_date": "2026-01-30"
+                        }
+                    },
+                    "allowance_charges": [
+                        {
+                            "charge_indicator": false,
+                            "allowance_charge_reason_code": 95,
+                            "allowance_charge_reason": "Volume discount",
+                            "multiplier_factor_numeric": 5,
+                            "base_amount": 200,
+                            "amount": 10,
+                            "tax_category": {
+                                "id": "S",
+                                "name": null,
+                                "percent": 21,
+                                "tax_exemption_reason": null,
+                                "tax_exemption_reason_code": null,
+                                "tax_scheme": {
+                                    "id": "VAT",
+                                    "name": null,
+                                    "tax_type_code": null,
+                                    "currency_code": null
+                                }
+                            }
+                        },
+                        {
+                            "charge_indicator": true,
+                            "allowance_charge_reason_code": "FC",
+                            "allowance_charge_reason": "Freight charge",
+                            "multiplier_factor_numeric": null,
+                            "base_amount": null,
+                            "amount": 15,
+                            "tax_category": {
+                                "id": "E",
+                                "name": null,
+                                "percent": 0,
+                                "tax_exemption_reason": "Reverse charge",
+                                "tax_exemption_reason_code": "VATEX-EU-AE",
+                                "tax_scheme": {
+                                    "id": "VAT",
+                                    "name": null,
+                                    "tax_type_code": null,
+                                    "currency_code": null
+                                }
+                            }
+                        }
+                    ],
+                    "tax_total": {
+                        "tax_amount": 39.9,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 190,
+                                "tax_amount": 39.9,
+                                "percent": 21,
+                                "tax_category": {
+                                    "id": "S",
+                                    "name": "Standard VAT",
+                                    "percent": 21,
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": null,
+                                    "tax_scheme": {
+                                        "id": "VAT",
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                }
+                            },
+                            {
+                                "taxable_amount": 15,
+                                "tax_amount": 0,
+                                "percent": null,
+                                "tax_category": {
+                                    "id": "AE",
+                                    "name": null,
+                                    "percent": 0,
+                                    "tax_exemption_reason": "Reverse charge",
+                                    "tax_exemption_reason_code": "VATEX-EU-AE",
+                                    "tax_scheme": {
+                                        "id": "VAT",
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 200,
+                        "tax_exclusive_amount": 205,
+                        "tax_inclusive_amount": 244.9,
+                        "allowance_total_amount": 10,
+                        "charge_total_amount": 15,
+                        "prepaid_amount": 50,
+                        "payable_rounding_amount": 194.9,
+                        "payable_amount": 194.9
+                    },
+                    "lines": [
+                        {
+                            "id": "1",
+                            "note": "Primary consulting line",
+                            "quantity": 2,
+                            "unit_code": null,
+                            "unit_code_list_id": null,
+                            "line_extension_amount": 200,
+                            "accounting_cost_code": "CC-01",
+                            "accounting_cost": "PROJ-ALPHA",
+                            "invoice_period": {
+                                "start_date": "2026-01-01",
+                                "end_date": "2026-01-15",
+                                "description_code": null
+                            },
+                            "order_line_reference": "10",
+                            "allowance_charges": [
+                                {
+                                    "charge_indicator": false,
+                                    "allowance_charge_reason_code": null,
+                                    "allowance_charge_reason": "Line rebate",
+                                    "multiplier_factor_numeric": null,
+                                    "base_amount": null,
+                                    "amount": 5,
+                                    "tax_category": null
+                                }
+                            ],
+                            "tax_total": {
+                                "tax_amount": 42,
+                                "tax_sub_totals": []
+                            },
+                            "item": {
+                                "description": "Architecture & Advisory",
+                                "name": "Senior Consulting",
+                                "buyers_item_identification": "BUY-SKU-1",
+                                "sellers_item_identification": "SEL-SKU-1",
+                                "standard_item_identification": "0000000000000",
+                                "origin_country": "BE",
+                                "commodity_classification": {
+                                    "item_classification_code": "72000000",
+                                    "item_classification_list_id": "UNSPSC",
+                                    "item_classification_list_version_id": "19.0501"
+                                },
+                                "classified_tax_category": {
+                                    "id": "S",
+                                    "name": "Standard",
+                                    "percent": 21,
+                                    "scheme_id": "UNCL5305",
+                                    "scheme_name": "Duty or tax or fee category",
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": null,
+                                    "tax_scheme": {
+                                        "id": "VAT",
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                },
+                                "additional_item_properties_count": 2
+                            },
+                            "price": {
+                                "price_amount": 102.5,
+                                "base_quantity": 1,
+                                "unit_code": "C62",
+                                "unit_code_list_id": null,
+                                "allowance_charge": {
+                                    "charge_indicator": false,
+                                    "allowance_charge_reason_code": null,
+                                    "allowance_charge_reason": "List price discount",
+                                    "multiplier_factor_numeric": null,
+                                    "base_amount": 105,
+                                    "amount": 2.5,
+                                    "tax_category": null
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0</cbc:CustomizationID>\n <cbc:ProfileID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</cbc:ProfileID>\n <cbc:ID>INV-2026-EN16931</cbc:ID>\n <cbc:CopyIndicator>false</cbc:CopyIndicator>\n <cbc:IssueDate>2026-01-20</cbc:IssueDate>\n <cbc:IssueTime>09:15:30</cbc:IssueTime>\n <cbc:DueDate>2026-02-19</cbc:DueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:Note>EN 16931 full profile invoice</cbc:Note>\n <cbc:TaxPointDate>2026-01-20</cbc:TaxPointDate>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cbc:AccountingCostCode>ACC-100</cbc:AccountingCostCode>\n <cbc:BuyerReference>PO-BUYER-2026</cbc:BuyerReference>\n <cac:InvoicePeriod>\n  <cbc:StartDate>2026-01-01</cbc:StartDate>\n  <cbc:EndDate>2026-01-31</cbc:EndDate>\n  <cbc:DescriptionCode>35</cbc:DescriptionCode>\n </cac:InvoicePeriod>\n <cac:OrderReference>\n  <cbc:ID>ORD-2026-001</cbc:ID>\n  <cbc:SalesOrderID>SO-2026-001</cbc:SalesOrderID>\n  <cbc:IssueDate>2026-01-10</cbc:IssueDate>\n </cac:OrderReference>\n <cac:BillingReference>\n  <cac:InvoiceDocumentReference>\n   <cbc:ID>INV-2025-999</cbc:ID>\n   <cbc:IssueDate>2025-12-31</cbc:IssueDate>\n  </cac:InvoiceDocumentReference>\n </cac:BillingReference>\n <cac:ContractDocumentReference>\n  <cbc:ID>CTR-2026-01</cbc:ID>\n </cac:ContractDocumentReference>\n <cac:DespatchDocumentReference>\n  <cbc:ID>DESP-2026-01</cbc:ID>\n </cac:DespatchDocumentReference>\n <cac:ReceiptDocumentReference>\n  <cbc:ID>RCPT-2026-01</cbc:ID>\n </cac:ReceiptDocumentReference>\n <cac:AdditionalDocumentReference>\n  <cbc:ID>DOC-PDF-1</cbc:ID>\n  <cbc:DocumentTypeCode>130</cbc:DocumentTypeCode>\n  <cbc:DocumentType>CommercialInvoice</cbc:DocumentType>\n  <cbc:DocumentDescription>Synthetic inline attachment</cbc:DocumentDescription>\n  <cac:Attachment>\n   <cbc:EmbeddedDocumentBinaryObject mimeCode=\"application/pdf\" filename=\"invoice-2026.pdf\">JVBERi0xLjQKJSVFT0YK</cbc:EmbeddedDocumentBinaryObject>\n  </cac:Attachment>\n </cac:AdditionalDocumentReference>\n <cac:AdditionalDocumentReference>\n  <cbc:ID>DOC-EXT-2</cbc:ID>\n  <cbc:DocumentDescription>External hosted copy</cbc:DocumentDescription>\n  <cac:Attachment>\n   <cac:ExternalReference>\n    <cbc:URI>https://example.test/documents/INV-2026-EN16931.pdf</cbc:URI>\n   </cac:ExternalReference>\n  </cac:Attachment>\n </cac:AdditionalDocumentReference>\n <cac:AdditionalDocumentReference>\n  <cbc:ID>DOC-BOTH-3</cbc:ID>\n  <cac:Attachment>\n   <cbc:EmbeddedDocumentBinaryObject mimeCode=\"text/plain\" filename=\"readme.txt\">SGVsbG8gVUJMCg==</cbc:EmbeddedDocumentBinaryObject>\n   <cac:ExternalReference>\n    <cbc:URI>https://example.test/documents/readme.txt</cbc:URI>\n   </cac:ExternalReference>\n  </cac:Attachment>\n </cac:AdditionalDocumentReference>\n <cac:OriginatorDocumentReference>\n  <cbc:ID>ORIG-2026-01</cbc:ID>\n </cac:OriginatorDocumentReference>\n <cac:ProjectReference>\n  <cbc:ID>PRJ-2026-01</cbc:ID>\n </cac:ProjectReference>\n <cac:AccountingSupplierParty>\n  <cbc:SupplierAssignedAccountID>SUP-ACC-01</cbc:SupplierAssignedAccountID>\n  <cac:Party>\n   <cbc:EndpointID schemeID=\"0208\">0000000000</cbc:EndpointID>\n   <cac:PartyIdentification>\n    <cbc:ID schemeID=\"0088\" schemeName=\"GLN\">SUP-ID-01</cbc:ID>\n   </cac:PartyIdentification>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n   <cac:PostalAddress>\n    <cbc:StreetName>Example Street</cbc:StreetName>\n    <cbc:AdditionalStreetName>Suite 100</cbc:AdditionalStreetName>\n    <cbc:BuildingNumber>1A</cbc:BuildingNumber>\n    <cbc:CityName>Exampleville</cbc:CityName>\n    <cbc:PostalZone>9999</cbc:PostalZone>\n    <cbc:CountrySubentity>Example Province</cbc:CountrySubentity>\n    <cac:AddressLine>\n     <cbc:Line>Floor 3</cbc:Line>\n    </cac:AddressLine>\n    <cac:AddressLine>\n     <cbc:Line>Gate B</cbc:Line>\n    </cac:AddressLine>\n    <cac:Country>\n     <cbc:IdentificationCode listID=\"ISO3166-1:Alpha2\">BE</cbc:IdentificationCode>\n    </cac:Country>\n   </cac:PostalAddress>\n   <cac:PhysicalLocation>\n    <cac:Address>\n     <cbc:StreetName>Warehouse Road 5</cbc:StreetName>\n     <cbc:CityName>Exampleville</cbc:CityName>\n     <cbc:PostalZone>9999</cbc:PostalZone>\n     <cac:Country>\n      <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n     </cac:Country>\n    </cac:Address>\n   </cac:PhysicalLocation>\n   <cac:PartyTaxScheme>\n    <cbc:RegistrationName>Acme Example BV</cbc:RegistrationName>\n    <cbc:CompanyID>BE0000000000</cbc:CompanyID>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n     <cbc:Name>Value Added Tax</cbc:Name>\n     <cbc:TaxTypeCode>VAT</cbc:TaxTypeCode>\n     <cbc:CurrencyCode>EUR</cbc:CurrencyCode>\n    </cac:TaxScheme>\n   </cac:PartyTaxScheme>\n   <cac:PartyLegalEntity>\n    <cbc:RegistrationName>Acme Example BV</cbc:RegistrationName>\n    <cbc:CompanyID schemeID=\"0208\">0000000000</cbc:CompanyID>\n    <cbc:CompanyLegalForm lang=\"en\">Private limited company</cbc:CompanyLegalForm>\n   </cac:PartyLegalEntity>\n   <cac:Contact>\n    <cbc:ID>CONT-SUP-1</cbc:ID>\n    <cbc:Name>Jane Van Placeholder</cbc:Name>\n    <cbc:Telephone>+32 2 555 01 00</cbc:Telephone>\n    <cbc:Telefax>+32 2 555 01 01</cbc:Telefax>\n    <cbc:ElectronicMail>billing@supplier.example.test</cbc:ElectronicMail>\n   </cac:Contact>\n  </cac:Party>\n  <cac:AccountingContact>\n   <cbc:Name>Accounts Receivable</cbc:Name>\n   <cbc:ElectronicMail>ar@supplier.example.test</cbc:ElectronicMail>\n  </cac:AccountingContact>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cbc:EndpointID schemeID=\"9925\">BE0000000001</cbc:EndpointID>\n   <cac:PartyIdentification>\n    <cbc:ID schemeID=\"0208\">CUST-ID-01</cbc:ID>\n   </cac:PartyIdentification>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n   <cac:PostalAddress>\n    <cbc:StreetName>Sample Lane 42</cbc:StreetName>\n    <cbc:CityName>Testburg</cbc:CityName>\n    <cbc:PostalZone>8888</cbc:PostalZone>\n    <cac:Country>\n     <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n    </cac:Country>\n   </cac:PostalAddress>\n   <cac:PartyTaxScheme>\n    <cbc:CompanyID>BE0000000001</cbc:CompanyID>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:PartyTaxScheme>\n   <cac:PartyLegalEntity>\n    <cbc:RegistrationName>Beta Example NV</cbc:RegistrationName>\n    <cbc:CompanyID>0000000001</cbc:CompanyID>\n   </cac:PartyLegalEntity>\n   <cac:Contact>\n    <cbc:Name>Sam Example</cbc:Name>\n    <cbc:Telephone>+32 2 555 01 02</cbc:Telephone>\n    <cbc:ElectronicMail>accounts@buyer.example.test</cbc:ElectronicMail>\n   </cac:Contact>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:PayeeParty>\n  <cac:PartyIdentification>\n   <cbc:ID schemeID=\"0088\">PAYEE-0001</cbc:ID>\n  </cac:PartyIdentification>\n  <cac:PartyName>\n   <cbc:Name>Gamma Payee Example</cbc:Name>\n  </cac:PartyName>\n  <cac:PartyLegalEntity>\n   <cbc:CompanyID>0000000002</cbc:CompanyID>\n  </cac:PartyLegalEntity>\n </cac:PayeeParty>\n <cac:Delivery>\n  <cbc:ActualDeliveryDate>2026-01-18</cbc:ActualDeliveryDate>\n  <cac:DeliveryLocation>\n   <cac:Address>\n    <cbc:StreetName>Dock Avenue 7</cbc:StreetName>\n    <cbc:CityName>Testburg</cbc:CityName>\n    <cbc:PostalZone>8888</cbc:PostalZone>\n    <cac:Country>\n     <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n    </cac:Country>\n   </cac:Address>\n  </cac:DeliveryLocation>\n  <cac:DeliveryParty>\n   <cac:PartyName>\n    <cbc:Name>Beta Receiving Dock</cbc:Name>\n   </cac:PartyName>\n  </cac:DeliveryParty>\n </cac:Delivery>\n <cac:PaymentMeans>\n  <cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>\n  <cbc:PaymentDueDate>2026-02-19</cbc:PaymentDueDate>\n  <cbc:InstructionID>INSTR-01</cbc:InstructionID>\n  <cbc:InstructionNote>SEPA credit transfer</cbc:InstructionNote>\n  <cbc:PaymentID>+++000/0000/00000+++</cbc:PaymentID>\n  <cac:PayeeFinancialAccount>\n   <cbc:ID>BE00000000000000</cbc:ID>\n   <cbc:Name>Acme Example Operating Account</cbc:Name>\n   <cac:FinancialInstitutionBranch>\n    <cbc:ID>EXMPXX00</cbc:ID>\n   </cac:FinancialInstitutionBranch>\n  </cac:PayeeFinancialAccount>\n </cac:PaymentMeans>\n <cac:PaymentMeans>\n  <cbc:PaymentMeansCode listID=\"UN/ECE 4461\" listName=\"Payment Means\" listURI=\"http://docs.oasis-open.org/ubl/os-UBL-2.0-update/cl/gc/default/PaymentMeansCode-2.0.gc\">59</cbc:PaymentMeansCode>\n  <cbc:PaymentID>DD-REF-01</cbc:PaymentID>\n  <cac:PaymentMandate>\n   <cbc:ID>MANDATE-0001</cbc:ID>\n   <cac:PayeeFinancialAccount>\n    <cbc:ID>NL00XXXX0000000000</cbc:ID>\n   </cac:PayeeFinancialAccount>\n  </cac:PaymentMandate>\n </cac:PaymentMeans>\n <cac:PaymentTerms>\n  <cbc:Note>Net 30 days; 2% discount within 10 days</cbc:Note>\n  <cbc:SettlementDiscountPercent>2</cbc:SettlementDiscountPercent>\n  <cbc:Amount currencyID=\"EUR\">2.00</cbc:Amount>\n  <cac:SettlementPeriod>\n   <cbc:StartDate>2026-01-20</cbc:StartDate>\n   <cbc:EndDate>2026-01-30</cbc:EndDate>\n   <cbc:DurationMeasure unitCode=\"DAY\">10</cbc:DurationMeasure>\n  </cac:SettlementPeriod>\n </cac:PaymentTerms>\n <cac:AllowanceCharge>\n  <cbc:ChargeIndicator>false</cbc:ChargeIndicator>\n  <cbc:AllowanceChargeReasonCode>95</cbc:AllowanceChargeReasonCode>\n  <cbc:AllowanceChargeReason>Volume discount</cbc:AllowanceChargeReason>\n  <cbc:MultiplierFactorNumeric>5</cbc:MultiplierFactorNumeric>\n  <cbc:Amount currencyID=\"EUR\">10.00</cbc:Amount>\n  <cbc:BaseAmount currencyID=\"EUR\">200.00</cbc:BaseAmount>\n  <cac:TaxCategory>\n   <cbc:ID>S</cbc:ID>\n   <cbc:Percent>21.00</cbc:Percent>\n   <cac:TaxScheme>\n    <cbc:ID>VAT</cbc:ID>\n   </cac:TaxScheme>\n  </cac:TaxCategory>\n </cac:AllowanceCharge>\n <cac:AllowanceCharge>\n  <cbc:ChargeIndicator>true</cbc:ChargeIndicator>\n  <cbc:AllowanceChargeReasonCode>FC</cbc:AllowanceChargeReasonCode>\n  <cbc:AllowanceChargeReason>Freight charge</cbc:AllowanceChargeReason>\n  <cbc:Amount currencyID=\"EUR\">15.00</cbc:Amount>\n  <cac:TaxCategory>\n   <cbc:ID>E</cbc:ID>\n   <cbc:Percent>0.00</cbc:Percent>\n   <cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode>\n   <cbc:TaxExemptionReason>Reverse charge</cbc:TaxExemptionReason>\n   <cac:TaxScheme>\n    <cbc:ID>VAT</cbc:ID>\n   </cac:TaxScheme>\n  </cac:TaxCategory>\n </cac:AllowanceCharge>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"EUR\">39.90</cbc:TaxAmount>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"EUR\">190.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"EUR\">39.90</cbc:TaxAmount>\n   <cbc:Percent>21</cbc:Percent>\n   <cac:TaxCategory>\n    <cbc:ID>S</cbc:ID>\n    <cbc:Name>Standard VAT</cbc:Name>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"EUR\">15.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount>\n   <cac:TaxCategory>\n    <cbc:ID>AE</cbc:ID>\n    <cbc:Percent>0.00</cbc:Percent>\n    <cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode>\n    <cbc:TaxExemptionReason>Reverse charge</cbc:TaxExemptionReason>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n </cac:TaxTotal>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">200.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">205.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">244.90</cbc:TaxInclusiveAmount>\n  <cbc:AllowanceTotalAmount currencyID=\"EUR\">10.00</cbc:AllowanceTotalAmount>\n  <cbc:ChargeTotalAmount currencyID=\"EUR\">15.00</cbc:ChargeTotalAmount>\n  <cbc:PrepaidAmount currencyID=\"EUR\">50.00</cbc:PrepaidAmount>\n  <cbc:PayableRoundingAmount currencyID=\"EUR\">0.00</cbc:PayableRoundingAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">194.90</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:Note>Primary consulting line</cbc:Note>\n  <cbc:InvoicedQuantity unitCode=\"C62\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">200.00</cbc:LineExtensionAmount>\n  <cbc:AccountingCostCode>CC-01</cbc:AccountingCostCode>\n  <cbc:AccountingCost>PROJ-ALPHA</cbc:AccountingCost>\n  <cac:InvoicePeriod>\n   <cbc:StartDate>2026-01-01</cbc:StartDate>\n   <cbc:EndDate>2026-01-15</cbc:EndDate>\n  </cac:InvoicePeriod>\n  <cac:OrderLineReference>\n   <cbc:LineID>10</cbc:LineID>\n  </cac:OrderLineReference>\n  <cac:AllowanceCharge>\n   <cbc:ChargeIndicator>false</cbc:ChargeIndicator>\n   <cbc:AllowanceChargeReason>Line rebate</cbc:AllowanceChargeReason>\n   <cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>\n  </cac:AllowanceCharge>\n  <cac:TaxTotal>\n   <cbc:TaxAmount currencyID=\"EUR\">42.00</cbc:TaxAmount>\n  </cac:TaxTotal>\n  <cac:Item>\n   <cbc:Description>Architecture &amp; Advisory</cbc:Description>\n   <cbc:Name>Senior Consulting</cbc:Name>\n   <cac:BuyersItemIdentification>\n    <cbc:ID>BUY-SKU-1</cbc:ID>\n   </cac:BuyersItemIdentification>\n   <cac:SellersItemIdentification>\n    <cbc:ID>SEL-SKU-1</cbc:ID>\n   </cac:SellersItemIdentification>\n   <cac:StandardItemIdentification>\n    <cbc:ID schemeID=\"0160\">0000000000000</cbc:ID>\n   </cac:StandardItemIdentification>\n   <cac:OriginCountry>\n    <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n   </cac:OriginCountry>\n   <cac:CommodityClassification>\n    <cbc:ItemClassificationCode listID=\"UNSPSC\" listVersionID=\"19.0501\">72000000</cbc:ItemClassificationCode>\n   </cac:CommodityClassification>\n   <cac:ClassifiedTaxCategory>\n    <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">S</cbc:ID>\n    <cbc:Name>Standard</cbc:Name>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:ClassifiedTaxCategory>\n   <cac:AdditionalItemProperty>\n    <cbc:Name>Tier</cbc:Name>\n    <cbc:Value>Enterprise</cbc:Value>\n   </cac:AdditionalItemProperty>\n   <cac:AdditionalItemProperty>\n    <cbc:Name>Region</cbc:Name>\n    <cbc:Value>EU</cbc:Value>\n   </cac:AdditionalItemProperty>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">102.5</cbc:PriceAmount>\n   <cbc:BaseQuantity unitCode=\"C62\">1</cbc:BaseQuantity>\n   <cac:AllowanceCharge>\n    <cbc:ChargeIndicator>false</cbc:ChargeIndicator>\n    <cbc:AllowanceChargeReason>List price discount</cbc:AllowanceChargeReason>\n    <cbc:Amount currencyID=\"EUR\">2.50</cbc:Amount>\n    <cbc:BaseAmount currencyID=\"EUR\">105.00</cbc:BaseAmount>\n   </cac:AllowanceCharge>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+        },
+        {
+            "id": "read-credit-note-simple",
+            "ability": "reader.parse_credit_note",
+            "op": "read.from_write_case",
+            "input": {
+                "write_case_id": "write-credit-note-simple"
+            },
+            "expected": {
+                "status": "ok",
+                "document": {
+                    "kind": "CreditNote",
+                    "ubl_version_id": "2.1",
+                    "customization_id": "1.0",
+                    "profile_id": null,
+                    "id": "CN-2026-0001",
+                    "copy_indicator": true,
+                    "issue_date": "2026-01-25",
+                    "issue_time": "10:30:00",
+                    "due_date": null,
+                    "invoice_type_code": 381,
+                    "note": null,
+                    "tax_point_date": null,
+                    "document_currency_code": "EUR",
+                    "tax_currency_code": null,
+                    "accounting_cost_code": null,
+                    "buyer_reference": null,
+                    "invoice_period": null,
+                    "order_reference": null,
+                    "billing_reference": {
+                        "invoice_document_reference": {
+                            "original_invoice_id": "INV-2026-0001",
+                            "issue_date": "2026-01-15"
+                        }
+                    },
+                    "contract_document_reference": null,
+                    "despatch_document_reference": null,
+                    "receipt_document_reference": null,
+                    "originator_document_reference": null,
+                    "project_reference": null,
+                    "additional_document_references": [],
+                    "accounting_supplier_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": "Acme Example BV",
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": "Beta Example NV",
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "payee_party": null,
+                    "delivery": null,
+                    "payment_means": [],
+                    "payment_terms": null,
+                    "allowance_charges": [],
+                    "tax_total": {
+                        "tax_amount": 21,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 21,
+                                "percent": null,
+                                "tax_category": {
+                                    "id": "S",
+                                    "name": null,
+                                    "percent": 21,
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": null,
+                                    "tax_scheme": {
+                                        "id": "VAT",
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "allowance_total_amount": null,
+                        "charge_total_amount": null,
+                        "prepaid_amount": null,
+                        "payable_rounding_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "lines": [
+                        {
+                            "id": "1",
+                            "note": null,
+                            "quantity": 1,
+                            "unit_code": null,
+                            "unit_code_list_id": null,
+                            "line_extension_amount": 100,
+                            "accounting_cost_code": null,
+                            "accounting_cost": null,
+                            "invoice_period": null,
+                            "order_line_reference": null,
+                            "allowance_charges": [],
+                            "tax_total": null,
+                            "item": {
+                                "description": null,
+                                "name": "Returned Item",
+                                "buyers_item_identification": null,
+                                "sellers_item_identification": null,
+                                "standard_item_identification": null,
+                                "origin_country": null,
+                                "commodity_classification": null,
+                                "classified_tax_category": null,
+                                "additional_item_properties_count": 0
+                            },
+                            "price": {
+                                "price_amount": 100,
+                                "base_quantity": null,
+                                "unit_code": null,
+                                "unit_code_list_id": null,
+                                "allowance_charge": null
+                            }
+                        }
+                    ]
+                }
+            },
+            "xml": "<?xml version=\"1.0\"?>\n<CreditNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>CN-2026-0001</cbc:ID>\n <cbc:CopyIndicator>false</cbc:CopyIndicator>\n <cbc:IssueDate>2026-01-25</cbc:IssueDate>\n <cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:BillingReference>\n  <cac:InvoiceDocumentReference>\n   <cbc:ID>INV-2026-0001</cbc:ID>\n   <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n  </cac:InvoiceDocumentReference>\n </cac:BillingReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n   <cac:TaxCategory>\n    <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n </cac:TaxTotal>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:CreditNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:CreditedQuantity unitCode=\"C62\">1</cbc:CreditedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Returned Item</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">100</cbc:PriceAmount>\n  </cac:Price>\n </cac:CreditNoteLine>\n</CreditNote>\n"
+        },
+        {
+            "id": "read-credit-note-self-billing",
+            "ability": "reader.parse_credit_note",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<CreditNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>CN-SB-2026-0002</cbc:ID>\n <cbc:IssueDate>2026-01-26</cbc:IssueDate>\n <cbc:IssueTime>10:30:00</cbc:IssueTime>\n <cbc:CreditNoteTypeCode>261</cbc:CreditNoteTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"EUR\">10.50</cbc:TaxAmount>\n </cac:TaxTotal>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">50.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">50.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">60.50</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">60.50</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:CreditNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:CreditedQuantity unitCode=\"C62\">2</cbc:CreditedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">50.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Adjustment</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">25</cbc:PriceAmount>\n  </cac:Price>\n </cac:CreditNoteLine>\n</CreditNote>\n"
+            },
+            "expected": {
+                "status": "ok",
+                "document": {
+                    "kind": "CreditNote",
+                    "ubl_version_id": "2.1",
+                    "customization_id": "1.0",
+                    "profile_id": null,
+                    "id": "CN-SB-2026-0002",
+                    "copy_indicator": false,
+                    "issue_date": "2026-01-26",
+                    "issue_time": "10:30:00",
+                    "due_date": null,
+                    "invoice_type_code": 261,
+                    "note": null,
+                    "tax_point_date": null,
+                    "document_currency_code": "EUR",
+                    "tax_currency_code": null,
+                    "accounting_cost_code": null,
+                    "buyer_reference": null,
+                    "invoice_period": null,
+                    "order_reference": null,
+                    "billing_reference": null,
+                    "contract_document_reference": null,
+                    "despatch_document_reference": null,
+                    "receipt_document_reference": null,
+                    "originator_document_reference": null,
+                    "project_reference": null,
+                    "additional_document_references": [],
+                    "accounting_supplier_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": "Acme Example BV",
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": "Beta Example NV",
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "payee_party": null,
+                    "delivery": null,
+                    "payment_means": [],
+                    "payment_terms": null,
+                    "allowance_charges": [],
+                    "tax_total": {
+                        "tax_amount": 10.5,
+                        "tax_sub_totals": []
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 50,
+                        "tax_exclusive_amount": 50,
+                        "tax_inclusive_amount": 60.5,
+                        "allowance_total_amount": null,
+                        "charge_total_amount": null,
+                        "prepaid_amount": null,
+                        "payable_rounding_amount": 60.5,
+                        "payable_amount": 60.5
+                    },
+                    "lines": [
+                        {
+                            "id": "1",
+                            "note": null,
+                            "quantity": 2,
+                            "unit_code": null,
+                            "unit_code_list_id": null,
+                            "line_extension_amount": 50,
+                            "accounting_cost_code": null,
+                            "accounting_cost": null,
+                            "invoice_period": null,
+                            "order_line_reference": null,
+                            "allowance_charges": [],
+                            "tax_total": null,
+                            "item": {
+                                "description": null,
+                                "name": "Adjustment",
+                                "buyers_item_identification": null,
+                                "sellers_item_identification": null,
+                                "standard_item_identification": null,
+                                "origin_country": null,
+                                "commodity_classification": null,
+                                "classified_tax_category": null,
+                                "additional_item_properties_count": 0
+                            },
+                            "price": {
+                                "price_amount": 25,
+                                "base_quantity": null,
+                                "unit_code": null,
+                                "unit_code_list_id": null,
+                                "allowance_charge": null
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "read-debit-note-simple",
+            "ability": "reader.parse_debit_note",
+            "op": "read.from_write_case",
+            "input": {
+                "write_case_id": "write-debit-note-simple"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "TypeError",
+                "message": "NumNum\\UBL\\Invoice::setTaxTotal(): Argument #1 ($taxTotal) must be of type NumNum\\UBL\\TaxTotal, null given, called in vendor/num-num/ubl-invoice/src/Invoice.php on line 1124"
+            },
+            "xml": "<?xml version=\"1.0\"?>\n<DebitNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:DebitNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>DN-2026-0001</cbc:ID>\n <cbc:CopyIndicator>false</cbc:CopyIndicator>\n <cbc:IssueDate>2026-01-27</cbc:IssueDate>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:RequestedMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">75.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">75.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">90.75</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">90.75</cbc:PayableAmount>\n </cac:RequestedMonetaryTotal>\n <cac:DebitNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:DebitedQuantity unitCode=\"C62\">3</cbc:DebitedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">75.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Additional Surcharge</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">25</cbc:PriceAmount>\n  </cac:Price>\n </cac:DebitNoteLine>\n</DebitNote>\n",
+            "notes": "DebitNote without TaxTotal and using cac:RequestedMonetaryTotal; Rust parses both optional TaxTotal and RequestedMonetaryTotal cleanly."
+        },
+        {
+            "id": "read-debit-note-with-tax",
+            "ability": "reader.parse_debit_note",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<DebitNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:DebitNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>DN-2026-0002</cbc:ID>\n <cbc:IssueDate>2026-01-27</cbc:IssueDate>\n <cbc:IssueTime>11:00:00</cbc:IssueTime>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"EUR\">15.75</cbc:TaxAmount>\n </cac:TaxTotal>\n <cac:RequestedMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">75.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">75.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">90.75</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">90.75</cbc:PayableAmount>\n </cac:RequestedMonetaryTotal>\n <cac:DebitNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:DebitedQuantity unitCode=\"C62\">3</cbc:DebitedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">75.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Additional Surcharge</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">25</cbc:PriceAmount>\n  </cac:Price>\n </cac:DebitNoteLine>\n</DebitNote>\n"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "TypeError",
+                "message": "NumNum\\UBL\\Invoice::setLegalMonetaryTotal(): Argument #1 ($legalMonetaryTotal) must be of type NumNum\\UBL\\LegalMonetaryTotal, null given, called in vendor/num-num/ubl-invoice/src/Invoice.php on line 1125"
+            },
+            "notes": "DebitNote with TaxTotal and cac:RequestedMonetaryTotal; Rust parses RequestedMonetaryTotal cleanly."
+        },
+        {
+            "id": "read-xml-escaping-and-edge-cases",
+            "ability": "reader.parse_invoice",
+            "op": "read.from_write_case",
+            "input": {
+                "write_case_id": "write-xml-escaping-and-edge-cases"
+            },
+            "expected": {
+                "status": "ok",
+                "document": {
+                    "kind": "Invoice",
+                    "ubl_version_id": "2.1",
+                    "customization_id": "1.0",
+                    "profile_id": null,
+                    "id": "INV & <2026> \"001\" 'A'",
+                    "copy_indicator": false,
+                    "issue_date": "2026-03-10",
+                    "issue_time": "10:30:00",
+                    "due_date": null,
+                    "invoice_type_code": 380,
+                    "note": "Line1\r\nLine2\t<tag attr=\"val\">& 'ok' café",
+                    "tax_point_date": null,
+                    "document_currency_code": "GBP",
+                    "tax_currency_code": null,
+                    "accounting_cost_code": null,
+                    "buyer_reference": null,
+                    "invoice_period": null,
+                    "order_reference": null,
+                    "billing_reference": null,
+                    "contract_document_reference": null,
+                    "despatch_document_reference": null,
+                    "receipt_document_reference": null,
+                    "originator_document_reference": null,
+                    "project_reference": null,
+                    "additional_document_references": [],
+                    "accounting_supplier_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": "0000000000",
+                            "endpoint_id_scheme_id": "0007",
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": "A & B <Ltd> \"Quoted\"",
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": "billing@buyer.example.test",
+                            "endpoint_id_scheme_id": "EM",
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": "C & D 'Partner'",
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "payee_party": null,
+                    "delivery": null,
+                    "payment_means": [],
+                    "payment_terms": {
+                        "note": "Discount test",
+                        "settlement_discount_percent": null,
+                        "amount": 5,
+                        "settlement_period": {
+                            "start_date": "2026-01-10",
+                            "end_date": "2026-02-15"
+                        }
+                    },
+                    "allowance_charges": [],
+                    "tax_total": {
+                        "tax_amount": 0,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 0,
+                                "percent": null,
+                                "tax_category": {
+                                    "id": "Z",
+                                    "name": null,
+                                    "percent": 0,
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": null,
+                                    "tax_scheme": {
+                                        "id": null,
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                }
+                            },
+                            {
+                                "taxable_amount": 50,
+                                "tax_amount": 10.5,
+                                "percent": null,
+                                "tax_category": {
+                                    "id": "S",
+                                    "name": null,
+                                    "percent": 21,
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": null,
+                                    "tax_scheme": {
+                                        "id": "VAT",
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 0,
+                        "tax_exclusive_amount": 0,
+                        "tax_inclusive_amount": 0,
+                        "allowance_total_amount": null,
+                        "charge_total_amount": null,
+                        "prepaid_amount": null,
+                        "payable_rounding_amount": 160.5,
+                        "payable_amount": 160.5
+                    },
+                    "lines": [
+                        {
+                            "id": "1",
+                            "note": null,
+                            "quantity": 1.25,
+                            "unit_code": null,
+                            "unit_code_list_id": null,
+                            "line_extension_amount": 150,
+                            "accounting_cost_code": null,
+                            "accounting_cost": null,
+                            "invoice_period": null,
+                            "order_line_reference": null,
+                            "allowance_charges": [],
+                            "tax_total": null,
+                            "item": {
+                                "description": null,
+                                "name": "Widget <A&B>",
+                                "buyers_item_identification": null,
+                                "sellers_item_identification": null,
+                                "standard_item_identification": null,
+                                "origin_country": null,
+                                "commodity_classification": {
+                                    "item_classification_code": null,
+                                    "item_classification_list_id": "",
+                                    "item_classification_list_version_id": null
+                                },
+                                "classified_tax_category": {
+                                    "id": "Z",
+                                    "name": null,
+                                    "percent": 0,
+                                    "scheme_id": null,
+                                    "scheme_name": null,
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": "VATEX-EU-O",
+                                    "tax_scheme": {
+                                        "id": null,
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                },
+                                "additional_item_properties_count": 0
+                            },
+                            "price": {
+                                "price_amount": 120,
+                                "base_quantity": null,
+                                "unit_code": null,
+                                "unit_code_list_id": null,
+                                "allowance_charge": null
+                            }
+                        }
+                    ]
+                }
+            },
+            "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV &amp; &lt;2026&gt; &quot;001&quot; 'A'</cbc:ID>\n <cbc:IssueDate>2026-03-10</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:Note>Line1&#13;\nLine2\t&lt;tag attr=&quot;val&quot;&gt;&amp; 'ok' café</cbc:Note>\n <cbc:DocumentCurrencyCode>GBP</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cbc:EndpointID schemeID=\"0007\">0000000000</cbc:EndpointID>\n   <cac:PartyName>\n    <cbc:Name>A &amp; B &lt;Ltd&gt; &quot;Quoted&quot;</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cbc:EndpointID schemeID=\"EM\">billing@buyer.example.test</cbc:EndpointID>\n   <cac:PartyName>\n    <cbc:Name>C &amp; D 'Partner'</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:PaymentTerms>\n  <cbc:Note>Discount test</cbc:Note>\n  <cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>\n  <cac:SettlementPeriod>\n   <cbc:StartDate>2026-01-10</cbc:StartDate>\n   <cbc:EndDate>2026-02-15</cbc:EndDate>\n   <cbc:DurationMeasure unitCode=\"DAY\">5</cbc:DurationMeasure>\n  </cac:SettlementPeriod>\n </cac:PaymentTerms>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"GBP\">0.00</cbc:TaxAmount>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"GBP\">100.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"GBP\">0.00</cbc:TaxAmount>\n   <cac:TaxCategory>\n    <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">Z</cbc:ID>\n    <cbc:Percent>0.00</cbc:Percent>\n    <cac:TaxScheme/>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"GBP\">50.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"GBP\">10.50</cbc:TaxAmount>\n   <cac:TaxCategory>\n    <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n </cac:TaxTotal>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"GBP\">0.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"GBP\">0.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"GBP\">0.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"GBP\">160.50</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"C62\">1.25</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"GBP\">150.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Widget &lt;A&amp;B&gt;</cbc:Name>\n   <cac:CommodityClassification>\n    <cbc:ItemClassificationCode listID=\"\"></cbc:ItemClassificationCode>\n   </cac:CommodityClassification>\n   <cac:ClassifiedTaxCategory>\n    <cbc:ID>Z</cbc:ID>\n    <cbc:Percent>0.00</cbc:Percent>\n    <cbc:TaxExemptionReasonCode>VATEX-EU-O</cbc:TaxExemptionReasonCode>\n    <cbc:TaxExemptionReason/>\n    <cac:TaxScheme/>\n   </cac:ClassifiedTaxCategory>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"GBP\">120</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+        },
+        {
+            "id": "read-ubl20-commodity-code-and-tax-currency",
+            "ability": "reader.commodity_code_fallback",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.0</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-UBL20-01</cbc:ID>\n <cbc:CopyIndicator>true</cbc:CopyIndicator>\n <cbc:IssueDate>2026-05-01</cbc:IssueDate>\n <cbc:IssueTime>08:00:00</cbc:IssueTime>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cbc:TaxCurrencyCode>USD</cbc:TaxCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:PayeeParty>\n  <cac:PartyIdentification>\n   <cbc:ID schemeID=\"0088\">PAYEE-0001</cbc:ID>\n  </cac:PartyIdentification>\n  <cac:PartyName>\n   <cbc:Name>Gamma Payee Example</cbc:Name>\n  </cac:PartyName>\n  <cac:PartyLegalEntity>\n   <cbc:CompanyID schemeID=\"0208\">0000000002</cbc:CompanyID>\n  </cac:PartyLegalEntity>\n </cac:PayeeParty>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n </cac:TaxTotal>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableRoundingAmount currencyID=\"EUR\">0.05</cbc:PayableRoundingAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.05</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\" unitCodeListID=\"UNECERec20\">4</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Legacy Commodity Item</cbc:Name>\n   <cac:CommodityClassification>\n    <cbc:CommodityCode listID=\"UNSPSC\" listVersionID=\"14.0\">43211500</cbc:CommodityCode>\n   </cac:CommodityClassification>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">25</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            },
+            "expected": {
+                "status": "ok",
+                "document": {
+                    "kind": "Invoice",
+                    "ubl_version_id": "2.0",
+                    "customization_id": "1.0",
+                    "profile_id": null,
+                    "id": "INV-UBL20-01",
+                    "copy_indicator": true,
+                    "issue_date": "2026-05-01",
+                    "issue_time": "08:00:00",
+                    "due_date": null,
+                    "invoice_type_code": 380,
+                    "note": null,
+                    "tax_point_date": null,
+                    "document_currency_code": "EUR",
+                    "tax_currency_code": "USD",
+                    "accounting_cost_code": null,
+                    "buyer_reference": null,
+                    "invoice_period": null,
+                    "order_reference": null,
+                    "billing_reference": null,
+                    "contract_document_reference": null,
+                    "despatch_document_reference": null,
+                    "receipt_document_reference": null,
+                    "originator_document_reference": null,
+                    "project_reference": null,
+                    "additional_document_references": [],
+                    "accounting_supplier_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": "Acme Example BV",
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": "Beta Example NV",
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "payee_party": {
+                        "party_identification_id": "PAYEE-0001",
+                        "party_identification_scheme_id": "0088",
+                        "party_name": "Gamma Payee Example",
+                        "party_legal_entity_company_id": "0000000002",
+                        "party_legal_entity_company_scheme_id": "0208"
+                    },
+                    "delivery": null,
+                    "payment_means": [],
+                    "payment_terms": null,
+                    "allowance_charges": [],
+                    "tax_total": {
+                        "tax_amount": 21,
+                        "tax_sub_totals": []
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "allowance_total_amount": null,
+                        "charge_total_amount": null,
+                        "prepaid_amount": null,
+                        "payable_rounding_amount": 121.05,
+                        "payable_amount": 121.05
+                    },
+                    "lines": [
+                        {
+                            "id": "1",
+                            "note": null,
+                            "quantity": 4,
+                            "unit_code": null,
+                            "unit_code_list_id": null,
+                            "line_extension_amount": 100,
+                            "accounting_cost_code": null,
+                            "accounting_cost": null,
+                            "invoice_period": null,
+                            "order_line_reference": null,
+                            "allowance_charges": [],
+                            "tax_total": null,
+                            "item": {
+                                "description": null,
+                                "name": "Legacy Commodity Item",
+                                "buyers_item_identification": null,
+                                "sellers_item_identification": null,
+                                "standard_item_identification": null,
+                                "origin_country": null,
+                                "commodity_classification": {
+                                    "item_classification_code": "43211500",
+                                    "item_classification_list_id": "UNSPSC",
+                                    "item_classification_list_version_id": "14.0"
+                                },
+                                "classified_tax_category": null,
+                                "additional_item_properties_count": 0
+                            },
+                            "price": {
+                                "price_amount": 25,
+                                "base_quantity": null,
+                                "unit_code": null,
+                                "unit_code_list_id": null,
+                                "allowance_charge": null
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

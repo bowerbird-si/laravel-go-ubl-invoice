@@ -94,7 +94,7 @@ func (w *xmlWriter) endElement() {
 
 func (w *xmlWriter) writeElement(name string, value *string, attrs ...XMLAttr) {
 	w.startElement(name, attrs...)
-	if value != nil && *value != "" {
+	if value != nil {
 		w.text(*value)
 	}
 	w.endElement()
@@ -102,9 +102,7 @@ func (w *xmlWriter) writeElement(name string, value *string, attrs ...XMLAttr) {
 
 func (w *xmlWriter) writeElementText(name, value string, attrs ...XMLAttr) {
 	w.startElement(name, attrs...)
-	if value != "" {
-		w.text(value)
-	}
+	w.text(value)
 	w.endElement()
 }
 
@@ -118,8 +116,8 @@ func (w *xmlWriter) String() string {
 	return w.buf.String()
 }
 
-// writeEscapedText escapes XML character data like libxml2 XMLWriter::text():
-// '&', '<', '>', and '\r'. Quotes are left unescaped in element text.
+// writeEscapedText escapes XML character data like PHP Sabre\Xml / libxml2
+// XMLWriter::text(): '&', '<', '>', '"', and '\r'. Single quotes stay unescaped.
 func writeEscapedText(b *bytes.Buffer, s string) {
 	for i := 0; i < len(s); i++ {
 		switch s[i] {
@@ -129,6 +127,8 @@ func writeEscapedText(b *bytes.Buffer, s string) {
 			b.WriteString("&lt;")
 		case '>':
 			b.WriteString("&gt;")
+		case '"':
+			b.WriteString("&quot;")
 		case '\r':
 			b.WriteString("&#13;")
 		default:

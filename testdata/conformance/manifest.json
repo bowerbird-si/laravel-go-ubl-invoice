@@ -1,0 +1,25 @@
+{
+    "format_version": 1,
+    "generated_by": {
+        "format_version": 1,
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "packages": {
+            "doctrine/collections": "2.6.0",
+            "nesbot/carbon": "3.15.2",
+            "num-num/ubl-invoice": "v2.4.1",
+            "sabre/xml": "4.1.0"
+        }
+    },
+    "assets": [
+        "sample-synthetic.pdf"
+    ],
+    "files": {
+        "codelists.json": 8,
+        "number_formatter.json": 13,
+        "read.json": 8,
+        "validation.json": 22,
+        "write.json": 9
+    },
+    "total_cases": 60
+}

@@ -3,6 +3,8 @@ package laravelublinvoice_test
 import (
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -261,5 +263,55 @@ func TestConfigValidation(t *testing.T) {
 
 	if _, err := laravelublinvoice.ParseUpload(nil); !errors.Is(err, ublinvoice.ErrMalformedXML) {
 		t.Fatalf("expected ErrMalformedXML for nil upload, got %v", err)
+	}
+}
+
+func TestAllowFileAttachmentsDefaultDisabledAndOptIn(t *testing.T) {
+	tmpFile := filepath.Join(t.TempDir(), "terms.pdf")
+	if err := os.WriteFile(tmpFile, []byte("%PDF-1.4\n%test\n"), 0o600); err != nil {
+		t.Fatalf("write temp pdf: %v", err)
+	}
+
+	makeInv := func() *ublinvoice.Invoice {
+		inv := sampleInvoice()
+		inv.AdditionalDocumentReferences = []*ublinvoice.AdditionalDocumentReference{
+			{
+				ID: ublinvoice.Ptr("TERMS-1"),
+				Attachment: &ublinvoice.Attachment{
+					FilePath: ublinvoice.Ptr(tmpFile),
+				},
+			},
+		}
+		return inv
+	}
+
+	defaultClient := newTestApp(t, func(route *routing.Router) {
+		route.Get("/disabled", func(r *web.Request) *web.Response {
+			_, err := laravelublinvoice.From(r).Invoice(makeInv())
+			if errors.Is(err, ublinvoice.ErrAttachmentIO) {
+				return web.Text("attachments disabled").WithStatus(http.StatusForbidden)
+			}
+			return web.Text("unexpected").WithStatus(http.StatusInternalServerError)
+		})
+	}, laravelublinvoice.New())
+
+	defaultClient.Get("/disabled").AssertStatus(http.StatusForbidden).AssertSee("attachments disabled")
+
+	optInPkg := laravelublinvoice.New(func(cfg *laravelublinvoice.Config) {
+		cfg.AllowFileAttachments = true
+	})
+	optInClient := newTestApp(t, func(route *routing.Router) {
+		route.Get("/enabled", func(r *web.Request) *web.Response {
+			xmlStr, err := laravelublinvoice.From(r).Invoice(makeInv())
+			if err != nil {
+				return web.Fail(err)
+			}
+			return web.Text(xmlStr)
+		})
+	}, optInPkg)
+
+	res := optInClient.Get("/enabled").AssertOK()
+	if !strings.Contains(res.Body, `mimeCode="application/pdf"`) {
+		t.Fatalf("expected PDF attachment when AllowFileAttachments=true:\n%s", res.Body)
 	}
 }

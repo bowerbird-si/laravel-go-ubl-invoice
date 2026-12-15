@@ -1,0 +1,284 @@
+{
+    "generated_by": {
+        "format_version": 1,
+        "generator": "conformance/php/generate.php",
+        "php": "8.5.12",
+        "packages": {
+            "doctrine/collections": "2.6.0",
+            "nesbot/carbon": "3.15.2",
+            "num-num/ubl-invoice": "v2.4.1",
+            "sabre/xml": "4.1.0"
+        }
+    },
+    "group": "validation",
+    "cases": [
+        {
+            "id": "validate-invoice-missing-id",
+            "ability": "invoice.validate",
+            "op": "validate.invoice",
+            "input": {
+                "omit": "id"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing invoice id"
+            }
+        },
+        {
+            "id": "validate-invoice-missing-issue-date",
+            "ability": "invoice.validate",
+            "op": "validate.invoice",
+            "input": {
+                "omit": "issue_date"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Invalid invoice issueDate"
+            }
+        },
+        {
+            "id": "validate-invoice-missing-type-code",
+            "ability": "invoice.validate",
+            "op": "validate.invoice",
+            "input": {
+                "omit": "invoice_type_code"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing invoice invoiceTypeCode"
+            }
+        },
+        {
+            "id": "validate-invoice-missing-supplier",
+            "ability": "invoice.validate",
+            "op": "validate.invoice",
+            "input": {
+                "omit": "accounting_supplier_party"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing invoice accountingSupplierParty"
+            }
+        },
+        {
+            "id": "validate-invoice-missing-customer",
+            "ability": "invoice.validate",
+            "op": "validate.invoice",
+            "input": {
+                "omit": "accounting_customer_party"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing invoice accountingCustomerParty"
+            }
+        },
+        {
+            "id": "validate-invoice-missing-lines",
+            "ability": "invoice.validate",
+            "op": "validate.invoice",
+            "input": {
+                "omit": "invoice_lines"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing invoice lines"
+            }
+        },
+        {
+            "id": "validate-invoice-missing-monetary-total",
+            "ability": "invoice.validate",
+            "op": "validate.invoice",
+            "input": {
+                "omit": "legal_monetary_total"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing invoice LegalMonetaryTotal"
+            }
+        },
+        {
+            "id": "validate-attachment-empty",
+            "ability": "attachment.validate",
+            "op": "validate.attachment",
+            "input": {
+                "kind": "empty"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Attachment must have a filePath, an externalReference, or a fileContent"
+            }
+        },
+        {
+            "id": "validate-attachment-base64-no-mime",
+            "ability": "attachment.validate",
+            "op": "validate.attachment",
+            "input": {
+                "kind": "base64_no_mime"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Using base64Content, you need to define a mimeType by also using setFileMimeType"
+            }
+        },
+        {
+            "id": "validate-attachment-missing-file",
+            "ability": "attachment.validate",
+            "op": "validate.attachment",
+            "input": {
+                "kind": "missing_file"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Attachment at filePath does not exist"
+            }
+        },
+        {
+            "id": "validate-billing-reference-missing-doc",
+            "ability": "billing_reference.validate",
+            "op": "validate.billing_reference",
+            "input": [],
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing billingreference invoicedocumentreference"
+            }
+        },
+        {
+            "id": "validate-invoice-doc-ref-missing-id",
+            "ability": "invoice_document_reference.validate",
+            "op": "validate.invoice_document_reference",
+            "input": [],
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing invoicedocumentreference originalinvoiceid"
+            }
+        },
+        {
+            "id": "validate-invoice-period-empty",
+            "ability": "invoice_period.validate",
+            "op": "validate.invoice_period",
+            "input": [],
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing startDate or endDate or descriptionCode"
+            }
+        },
+        {
+            "id": "validate-order-line-ref-missing-id",
+            "ability": "order_line_reference.validate",
+            "op": "validate.order_line_reference",
+            "input": [],
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing OrderLineReference LineID"
+            }
+        },
+        {
+            "id": "validate-party-tax-scheme-missing-scheme",
+            "ability": "party_tax_scheme.validate",
+            "op": "validate.party_tax_scheme",
+            "input": [],
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing TaxScheme"
+            }
+        },
+        {
+            "id": "validate-settlement-period-empty",
+            "ability": "settlement_period.validate",
+            "op": "validate.settlement_period",
+            "input": [],
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing startDate or endDate - at least one is required (BR-CO-19)"
+            }
+        },
+        {
+            "id": "validate-tax-category-missing-id",
+            "ability": "tax_category.validate",
+            "op": "validate.tax_category",
+            "input": [],
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing taxcategory id"
+            }
+        },
+        {
+            "id": "validate-classified-tax-category-missing-id",
+            "ability": "classified_tax_category.validate",
+            "op": "validate.classified_tax_category",
+            "input": [],
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing taxcategory id"
+            }
+        },
+        {
+            "id": "validate-tax-subtotal-missing-taxable",
+            "ability": "tax_subtotal.validate",
+            "op": "validate.tax_subtotal",
+            "input": {
+                "omit": "taxable_amount"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing taxsubtotal taxableAmount"
+            }
+        },
+        {
+            "id": "validate-tax-subtotal-missing-tax",
+            "ability": "tax_subtotal.validate",
+            "op": "validate.tax_subtotal",
+            "input": {
+                "omit": "tax_amount"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing taxsubtotal taxamount"
+            }
+        },
+        {
+            "id": "validate-tax-subtotal-missing-category",
+            "ability": "tax_subtotal.validate",
+            "op": "validate.tax_subtotal",
+            "input": {
+                "omit": "tax_category"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing taxsubtotal taxcategory"
+            }
+        },
+        {
+            "id": "validate-tax-total-missing-amount",
+            "ability": "tax_total.validate",
+            "op": "validate.tax_total",
+            "input": [],
+            "expected": {
+                "status": "error",
+                "exception": "InvalidArgumentException",
+                "message": "Missing taxtotal taxamount"
+            }
+        }
+    ]
+}

@@ -278,7 +278,7 @@ func sanitizeFilename(name string) string {
 	var b strings.Builder
 	for i := 0; i < len(name); i++ {
 		c := name[i]
-		if c < 0x20 || c == 0x7f || c == '"' || c == '\\' || c == '/' || c == ';' {
+		if c < 0x20 || c >= 0x7f || c == '"' || c == '\\' || c == '/' || c == ';' {
 			continue
 		}
 		b.WriteByte(c)

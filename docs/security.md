@@ -23,7 +23,8 @@ Report security vulnerabilities privately through GitHub private vulnerability r
 When generating XML, `Attachment.FilePath` reads a file from the local filesystem. To limit risk:
 
 - `Reader` never populates `Attachment.FilePath` from parsed XML; decoded attachments only populate `Base64Content`, `FileName`, and `MimeType`.
-- `Generator` rejects NUL bytes in `FilePath`, verifies via `os.Stat` that the target is a regular file (rejecting directories, FIFOs, and device nodes), and caps reads to `MaxAttachmentBytes` (default 25 MiB, configurable with `WithMaxAttachmentBytes`).
+- `Generator` rejects NUL bytes in `FilePath`, verifies via `os.Stat` that the target is a regular file (rejecting directories, FIFOs, and device nodes), caps reads to `MaxAttachmentBytes` (default 25 MiB, configurable with `WithMaxAttachmentBytes`), and can disable file path reads completely via `WithAllowFileAttachments(false)`.
+- `laravelublinvoice.DefaultConfig()` sets `AllowFileAttachments = false` by default so web applications cannot accidentally read server files unless they explicitly opt in.
 
 **Application responsibility:** Never copy untrusted user-supplied paths into `Attachment.FilePath`. When attaching user-provided files, read and validate them in your application layer and pass base64 data via `Attachment.Base64Content` with an explicit `Attachment.MimeType`.
 

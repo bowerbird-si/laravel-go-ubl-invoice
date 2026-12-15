@@ -23,8 +23,9 @@ const DefaultMaxAttachmentBytes int64 = 25 * 1024 * 1024
 type GeneratorOption func(*generatorConfig)
 
 type generatorConfig struct {
-	currencyID         string
-	maxAttachmentBytes int64
+	currencyID           string
+	maxAttachmentBytes   int64
+	allowFileAttachments bool
 }
 
 // WithCurrency overrides the currencyID attribute written on monetary amounts
@@ -45,6 +46,15 @@ func WithMaxAttachmentBytes(maxBytes int64) GeneratorOption {
 	}
 }
 
+// WithAllowFileAttachments controls whether Attachment.FilePath is permitted to
+// read files from the local filesystem during XML generation. Defaults to true
+// in the core package and false in laravelublinvoice.
+func WithAllowFileAttachments(allow bool) GeneratorOption {
+	return func(c *generatorConfig) {
+		c.allowFileAttachments = allow
+	}
+}
+
 // Generator serializes UBL 2.1 Invoice, CreditNote, and DebitNote models into XML,
 // corresponding to NumNum\UBL\Generator in PHP. Unlike PHP's static Generator::$currencyID,
 // Generator is safe for concurrent use across goroutines.
@@ -55,8 +65,9 @@ type Generator struct {
 // NewGenerator constructs a Generator with the given options.
 func NewGenerator(opts ...GeneratorOption) *Generator {
 	cfg := generatorConfig{
-		currencyID:         "EUR",
-		maxAttachmentBytes: DefaultMaxAttachmentBytes,
+		currencyID:           "EUR",
+		maxAttachmentBytes:   DefaultMaxAttachmentBytes,
+		allowFileAttachments: true,
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -1353,6 +1364,9 @@ func (g *Generator) writeAttachment(w *xmlWriter, a *Attachment) error {
 }
 
 func (g *Generator) readAttachmentFile(path string) ([]byte, string, error) {
+	if !g.cfg.allowFileAttachments {
+		return nil, "", fmt.Errorf("%w: file path attachments are disabled", ErrAttachmentIO)
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
