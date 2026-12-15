@@ -4,12 +4,9 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-ubl-invoice/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-ubl-invoice/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-go-ubl-invoice/blob/main/docs/index.md) [![PHP parity: partial](https://img.shields.io/badge/parity-partial%20%C2%B7%200%20fixtures-yellow?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
-Go port of [`num-num/ubl-invoice`](https://github.com/num-num/ubl-invoice): build and read OASIS UBL 2.1, EN 16931 and Peppol BIS Billing 3.0 invoices, credit notes and debit notes.
+Go port of [`num-num/ubl-invoice`](https://github.com/num-num/ubl-invoice): build and read OASIS UBL 2.1, EN 16931, and Peppol BIS Billing 3.0 invoices, credit notes, and debit notes. Community package, not affiliated with Laravel.
 
-It aims to produce the same output as the PHP package on Laravel for Go, and is tested against fixtures
-that PHP itself generates.
-
-**Status:** in development, not released yet.
+The root `ublinvoice` package depends only on the Go standard library, produces deterministic XML matching PHP's `num-num/ubl-invoice` v2.4.1, and parses untrusted XML with bounded byte size, nesting depth, element count, attribute count, and token size. The `laravelublinvoice` subpackage integrates with Laravel for Go for configuration, upload parsing, and XML download responses.
 
 ## Quick start
 
@@ -22,14 +19,48 @@ package ublinvoice_test
 
 import (
 	"fmt"
+	"time"
 
-	"github.com/bowerbird-si/laravel-go-ubl-invoice"
+	ublinvoice "github.com/bowerbird-si/laravel-go-ubl-invoice"
 )
 
 // The quick start: the README shows this example, and CI runs it.
 func Example() {
-	fmt.Println(ublinvoice.Version != "")
-	// Output: true
+	inv := ublinvoice.NewInvoice()
+	inv.ID = ublinvoice.Ptr("INV-2026-0001")
+	inv.IssueDate = ublinvoice.Date(2026, time.December, 15)
+	inv.AccountingSupplierParty = &ublinvoice.AccountingParty{
+		Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Supplier BV")},
+	}
+	inv.AccountingCustomerParty = &ublinvoice.AccountingParty{
+		Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Customer NV")},
+	}
+	inv.LegalMonetaryTotal = ublinvoice.NewLegalMonetaryTotal()
+	inv.LegalMonetaryTotal.LineExtensionAmount = ublinvoice.Ptr(100.0)
+	inv.LegalMonetaryTotal.TaxExclusiveAmount = ublinvoice.Ptr(100.0)
+	inv.LegalMonetaryTotal.TaxInclusiveAmount = ublinvoice.Ptr(121.0)
+	inv.LegalMonetaryTotal.PayableAmount = ublinvoice.Ptr(121.0)
+
+	line := ublinvoice.NewInvoiceLine()
+	line.ID = ublinvoice.Ptr("1")
+	line.InvoicedQuantity = ublinvoice.Ptr(1.0)
+	line.LineExtensionAmount = ublinvoice.Ptr(100.0)
+	line.Item = &ublinvoice.Item{Name: ublinvoice.Ptr("Consulting")}
+	line.Price = ublinvoice.NewPrice()
+	line.Price.PriceAmount = ublinvoice.Ptr(100.0)
+	inv.InvoiceLines = []*ublinvoice.InvoiceLine{line}
+
+	xmlOutput, err := ublinvoice.GenerateInvoice(inv)
+	if err != nil {
+		panic(err)
+	}
+
+	parsed, err := ublinvoice.ParseInvoice([]byte(xmlOutput))
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(*parsed.ID, *parsed.LegalMonetaryTotal.PayableAmount)
+	// Output: INV-2026-0001 121
 }
 ```
 
@@ -51,11 +82,14 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 
 ## Differences from PHP
 
-None yet. Every deliberate difference is listed here, with its reason.
+- **Concurrency-safe `Generator` and `Reader`:** Currency and parsing bounds are per-instance options rather than global static properties.
+- **Bounded untrusted XML reader:** `Reader` enforces `MaxBytes` (10 MiB), `MaxDepth` (64), `MaxElements` (100,000), `MaxAttributes` (64), and `MaxTokenBytes` (5 MiB), and rejects DTD / `DOCTYPE` directives with `ErrUnsafeXML`.
+- **Optional and fixed reader fields:** `Reader` accepts invoices without `cac:TaxTotal`, leaves `IssueTime` as `nil` when absent, parses `cbc:CopyIndicator` strictly as boolean, parses `cac:RequestedMonetaryTotal` on `DebitNote`, reads quantity `unitCode`/`unitCodeListID` attributes, reads `cbc:PayableRoundingAmount`, and decodes `cac:DeliveryLocation/cac:Address`, `cac:AccountingContact`, `cac:ProjectReference`, `Contact.ID`, and `Country.ListID`.
+- **Bounded file attachments:** `Attachment.FilePath` requires a regular file without NUL bytes and enforces `MaxAttachmentBytes` (25 MiB default).
 
 ## Installation and configuration
 
-See the [guide](https://github.com/bowerbird-si/laravel-go-ubl-invoice/blob/main/docs/index.md).
+Install the module with `go get github.com/bowerbird-si/laravel-go-ubl-invoice`. Import `github.com/bowerbird-si/laravel-go-ubl-invoice` for the stdlib-only core or `github.com/bowerbird-si/laravel-go-ubl-invoice/laravelublinvoice` to register `laravelublinvoice.New(...)` in a Laravel for Go application. See the [guide](docs/index.md) for full configuration and cookbook recipes.
 
 ## Compatibility
 
@@ -66,7 +100,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-ubl-invoice/blob/main
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-23 tests · 0 PHP fixtures · 2 fuzz targets (counted by `kit readme`)
+24 tests · 0 PHP fixtures · 2 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

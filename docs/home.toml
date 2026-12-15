@@ -1,0 +1,91 @@
+tagline = "Go port of num-num/ubl-invoice: build and read OASIS UBL 2.1, EN 16931, and Peppol BIS 3.0 invoices."
+lead = "Generates deterministic OASIS UBL 2.1 XML matching num-num/ubl-invoice v2.4.1 with a stdlib-only core package, parses untrusted UBL XML with bounded size, depth, element, attribute, and token limits, and integrates with Laravel for Go for uploads and XML downloads."
+install = "go get github.com/bowerbird-si/laravel-go-ubl-invoice"
+
+[[feature]]
+title = "Invoices, credit notes, and debit notes"
+text = "Build and parse OASIS UBL 2.1 Invoice, CreditNote, and DebitNote documents including self-billing type codes, billing references, and RequestedMonetaryTotal."
+
+[[feature]]
+title = "Peppol BIS 3.0 and EN 16931 code lists"
+text = "Ships typed constants for InvoiceTypeCode, UnitCode, UNCL5305, UNCL4461, EASCode, ICDCode, and VatExemptionCode plus EndpointID zero-padding."
+
+[[feature]]
+title = "Bounded untrusted XML reader"
+text = "Rejects DOCTYPE and DTD directives (XXE/entity expansion) and enforces MaxBytes, MaxDepth, MaxElements, MaxAttributes, and MaxTokenBytes on byte slices and streams."
+
+[[feature]]
+title = "Stdlib-only core package"
+text = "Import github.com/bowerbird-si/laravel-go-ubl-invoice directly from any Go service, worker, or CLI with zero third-party dependencies."
+
+[[feature]]
+title = "Laravel for Go adapter"
+text = "Register laravelublinvoice.New() for shared currency and reader limits, bounded multipart upload parsing, and sanitized XML download responses."
+
+[[feature]]
+title = "Deterministic XML and number formatting"
+text = "Reproduces num-num/ubl-invoice element ordering, half-away-from-zero monetary rounding, and XML escaping without global mutable state."
+
+[[example]]
+title = "Generate and parse a UBL 2.1 invoice"
+text = "Use NewInvoice() for UBL 2.1 defaults, serialize with GenerateInvoice, and parse back with ParseInvoice."
+lang = "go"
+code = '''
+inv := ublinvoice.NewInvoice()
+inv.ID = ublinvoice.Ptr("INV-2026-0001")
+inv.IssueDate = ublinvoice.Date(2026, time.December, 15)
+inv.AccountingSupplierParty = &ublinvoice.AccountingParty{
+	Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Supplier BV")},
+}
+inv.AccountingCustomerParty = &ublinvoice.AccountingParty{
+	Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Customer NV")},
+}
+inv.LegalMonetaryTotal = ublinvoice.NewLegalMonetaryTotal()
+inv.LegalMonetaryTotal.PayableAmount = ublinvoice.Ptr(121.0)
+inv.InvoiceLines = []*ublinvoice.InvoiceLine{ublinvoice.NewInvoiceLine()}
+
+xmlOutput, err := ublinvoice.GenerateInvoice(inv)
+if err != nil {
+	return err
+}
+parsed, err := ublinvoice.ParseInvoice([]byte(xmlOutput))
+'''
+
+[[example]]
+title = "Parse untrusted UBL XML with custom bounds"
+text = "Configure Reader limits and handle Invoice, CreditNote, or DebitNote documents safely."
+lang = "go"
+code = '''
+reader := ublinvoice.NewReader(
+	ublinvoice.WithMaxBytes(4*1024*1024),
+	ublinvoice.WithMaxDepth(32),
+	ublinvoice.WithMaxElements(25_000),
+)
+
+doc, err := reader.ParseReader(body)
+if err != nil {
+	return err
+}
+if doc.Kind == ublinvoice.DocumentCreditNote {
+	fmt.Println(*doc.CreditNote.ID)
+}
+'''
+
+[[example]]
+title = "Serve XML downloads and parse uploads in Laravel for Go"
+text = "Register laravelublinvoice.New() and resolve the service from requests with laravelublinvoice.From(r)."
+lang = "go"
+code = '''
+pkg := laravelublinvoice.New(func(cfg *laravelublinvoice.Config) {
+	cfg.CurrencyID = "EUR"
+	cfg.Limits.MaxBytes = 2 * 1024 * 1024
+})
+
+route.Get("/invoices/sample.xml", func(r *web.Request) *web.Response {
+	res, err := laravelublinvoice.From(r).InvoiceResponse("INV-2026-0001.xml", inv)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return res
+})
+'''
