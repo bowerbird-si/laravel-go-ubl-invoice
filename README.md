@@ -66,10 +66,13 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-ubl-invoice/blob/main
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-2 tests · 0 PHP fixtures (counted by `kit readme`)
+18 tests · 0 PHP fixtures · 2 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
+## Related packages
+
+- [`laravel-rust-ubl-invoice`](https://github.com/bowerbird-si/laravel-rust-ubl-invoice): the Rust version of this package.
 <!-- /kit:related -->
 
 ## Contributing
