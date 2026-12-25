@@ -105,6 +105,16 @@ var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
 
 type nsBinding struct {
 	prefix, uri string
+	// namespace is the identity of the namespace name: the place of the first binding in scope with
+	// that name, so that two namespaces are compared by it and never by the bytes of their names.
+	namespace int
+}
+
+// expandedName is the name of an attribute with a prefix: its local name, and the identity of the
+// namespace its prefix is bound to.
+type expandedName struct {
+	namespace int
+	name      string
 }
 
 // treeReader builds the tree of a document within the limits, and refuses what PHP's parser takes.
@@ -137,7 +147,7 @@ func newTreeReader(data []byte, limits Limits) *treeReader {
 		dec:      dec,
 		data:     data,
 		limits:   limits,
-		bindings: []nsBinding{{prefix: "xml", uri: xmlNamespace}},
+		bindings: []nsBinding{{prefix: "xml", uri: xmlNamespace, namespace: 0}},
 	}
 }
 
@@ -599,14 +609,23 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 		if int64(r.textBytes) > int64(r.limits.MaxTokenBytes) {
 			return nil, fmt.Errorf("%w: more than %d bytes of text", ErrTokenTooLarge, r.limits.MaxTokenBytes)
 		}
-		// The value is one string, which every element in the namespace shares.
-		r.bindings = append(r.bindings, nsBinding{prefix: prefix, uri: a.Value})
+		// The value is one string, which every element in the namespace shares. A name that is in
+		// scope already is the one it is there: a declaration costs at most one comparison with every
+		// binding in scope, for the bytes the document wrote for it.
+		identity := len(r.bindings)
+		for _, binding := range r.bindings {
+			if binding.uri == a.Value {
+				identity = binding.namespace
+				break
+			}
+		}
+		r.bindings = append(r.bindings, nsBinding{prefix: prefix, uri: a.Value, namespace: identity})
 	}
 	r.openDeclarations = append(r.openDeclarations, declared)
 
 	node := &xmlNode{rawSpace: t.Name.Space}
 	// The attributes with a prefix, by the namespace and the name they expand to.
-	var expanded map[[2]string]struct{}
+	var expanded map[expandedName]struct{}
 	space, err := r.resolveName(t.Name, offset)
 	if err != nil {
 		return nil, err
@@ -620,7 +639,7 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 			// An attribute with a prefix is in a namespace. PHP keeps those under a name no model
 			// reads, so they are dropped here; a prefix that is not declared is an error, and two
 			// attributes may not have one name in one namespace, whatever prefixes write them.
-			uri, ok := r.lookup(a.Name.Space)
+			binding, ok := r.bindingOf(a.Name.Space)
 			if !ok {
 				return nil, r.parseError(reasonUndeclaredPrefix)
 			}
@@ -628,9 +647,9 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 				return nil, r.parseError(reasonReservedPrefixInUse)
 			}
 			if expanded == nil {
-				expanded = map[[2]string]struct{}{}
+				expanded = map[expandedName]struct{}{}
 			}
-			name := [2]string{uri, a.Name.Local}
+			name := expandedName{namespace: binding.namespace, name: a.Name.Local}
 			if _, twice := expanded[name]; twice {
 				return nil, r.parseError(reasonAttributeTwice)
 			}
@@ -700,12 +719,18 @@ func isQName(prefix, local string) bool {
 }
 
 func (r *treeReader) lookup(prefix string) (string, bool) {
+	binding, ok := r.bindingOf(prefix)
+	return binding.uri, ok
+}
+
+// bindingOf gives the latest declaration of a prefix that is in scope.
+func (r *treeReader) bindingOf(prefix string) (nsBinding, bool) {
 	for i := len(r.bindings) - 1; i >= 0; i-- {
 		if r.bindings[i].prefix == prefix {
-			return r.bindings[i].uri, true
+			return r.bindings[i], true
 		}
 	}
-	return "", false
+	return nsBinding{}, false
 }
 
 // resolveName gives the namespace of an element: the default namespace in scope when it has no

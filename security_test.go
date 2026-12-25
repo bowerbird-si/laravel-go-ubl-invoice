@@ -469,6 +469,48 @@ func TestReadingTimeGrowsWithDeclarations(t *testing.T) {
 	}
 }
 
+// A document whose namespace names are long: two declarations of 4 MB, the same name or two that
+// differ in their last byte, and elements with 32 attributes in each of the two namespaces. Two
+// namespaces are compared by what they are and never by the bytes of their names: 200 of these
+// elements cost under a second over the declarations alone, where hashing the bytes of the name for
+// every attribute cost 3.4 seconds, and ten times the elements take less than forty times as long.
+func TestReadingTimeDoesNotDependOnTheLengthOfANamespaceName(t *testing.T) {
+	name := strings.Repeat("a", 4*1024*1024)
+	attributes := ""
+	for i := 1; i <= 32; i++ {
+		attributes += ` p:a` + itoa(i) + `="x" q:b` + itoa(i) + `="x"`
+	}
+	element := "<cbc:Note" + attributes + "/>"
+	for _, c := range []struct{ p, q string }{{"a", "a"}, {"a", "b"}} {
+		document := func(elements int) string {
+			return rootStart + ` xmlns:cbc="` + nsCBC + `" xmlns:p="urn:x:` + name + c.p + `" xmlns:q="urn:x:` + name + c.q +
+				`">` + element + strings.Repeat(element, elements) + "</Invoice>"
+		}
+		read := func(elements int) time.Duration {
+			xml := document(elements)
+			if len(xml) >= 10*1024*1024 {
+				t.Fatalf("%d bytes: over the limit of the input", len(xml))
+			}
+			start := time.Now()
+			parsedDocument, err := parse(xml)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parsed = parsedDocument
+			return time.Since(start)
+		}
+		// The declarations alone, and 200 elements more.
+		alone, heavy := read(0), read(200)
+		if heavy-alone >= time.Second {
+			t.Fatalf("200 elements with 64 attributes in namespaces of 4 MB took %v against %v for the declarations alone", heavy, alone)
+		}
+		small, large := read(100), read(1_000)
+		if large >= 40*small {
+			t.Fatalf("ten times the elements took %v against %v", small, large)
+		}
+	}
+}
+
 // A character reference and a CDATA section outside the root element are markup, which is allowed
 // only inside it. A comment, a processing instruction and plain whitespace are allowed there.
 func TestReferenceAndCDataOutsideTheRootAreRefused(t *testing.T) {
@@ -798,6 +840,16 @@ func TestTwoAttributesMayNotHaveOneNameInOneNamespace(t *testing.T) {
 	err := mustError(t, invoiceWith(`<cbc:ID xmlns:p="u:x" xmlns:q="u:x" p:a="1" q:a="2">INV-1</cbc:ID>`))
 	if !strings.HasPrefix(err.Error(), twice) {
 		t.Fatalf("got %v", err)
+	}
+	// Two declarations of one long name, and of two that differ in the last byte: the attributes are
+	// compared by what the namespaces are, which tells the two apart.
+	long := strings.Repeat("a", 100_000)
+	err = mustError(t, rootStart+` xmlns:p="urn:x:`+long+`" xmlns:q="urn:x:`+long+`" p:a="1" q:a="2"/>`)
+	if !strings.HasPrefix(err.Error(), twice) {
+		t.Fatalf("two prefixes bound to one long name: got %v", err)
+	}
+	if _, err := parse(rootStart + ` xmlns:p="urn:x:` + long + `" xmlns:q="urn:x:` + long + `b" p:a="1" q:a="2"/>`); err != nil {
+		t.Fatalf("two long names that differ in one byte are two namespaces: %v", err)
 	}
 	// Another name in one namespace, one name in two namespaces, and a name without a prefix,
 	// which is in no namespace.
