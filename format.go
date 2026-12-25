@@ -174,18 +174,19 @@ func parseUBLDate(input string) (time.Time, error) {
 	if !ok {
 		return time.Time{}, errInvalidDate
 	}
-	rest := trimmed[10:]
-	switch rest[0] {
-	case 'T', 't', ' ':
-		clock, _, _, after, ok := parseClock(rest[1:])
-		if !ok || !zoneIsComplete(after) {
-			return time.Time{}, errInvalidDate
-		}
-		_ = clock
-	default:
-		after, ok := parseZone(rest)
-		if !ok || after != "" {
-			return time.Time{}, errInvalidDate
+	// What follows the date is nothing, a time, or a UTC offset.
+	if rest := trimmed[10:]; rest != "" {
+		switch rest[0] {
+		case 'T', 't', ' ':
+			_, _, _, after, ok := parseClock(rest[1:])
+			if !ok || !zoneIsComplete(after) {
+				return time.Time{}, errInvalidDate
+			}
+		default:
+			after, ok := parseZone(rest)
+			if !ok || after != "" {
+				return time.Time{}, errInvalidDate
+			}
 		}
 	}
 	if year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, time.Month(month)) {
@@ -243,7 +244,7 @@ func parseClock(input string) (hour, minute, second int, after string, ok bool) 
 		after = seconds[2:]
 		if strings.HasPrefix(after, ".") {
 			digits := 0
-			for digits < len(after) && after[1+digits] >= '0' && after[1+digits] <= '9' {
+			for digits+1 < len(after) && after[1+digits] >= '0' && after[1+digits] <= '9' {
 				digits++
 			}
 			if digits == 0 {
@@ -274,22 +275,28 @@ func parseZone(input string) (string, bool) {
 	case 'Z', 'z':
 		return input[1:], true
 	case '+', '-':
+		if len(b) < 4 {
+			return "", false
+		}
 		hours, ok := asciiDigits(b[1:3])
-		if !ok {
+		if !ok || hours > 23 {
+			return "", false
+		}
+		// +HHMM, or +HH:MM.
+		rest := 5
+		if b[3] == ':' {
+			rest = 6
+		}
+		if len(b) < rest {
 			return "", false
 		}
 		var minutes int
-		rest := 5
-		switch {
-		case len(b) > 2 && b[2] == ':':
+		if b[3] == ':' {
+			minutes, ok = asciiDigits(b[4:6])
+		} else {
 			minutes, ok = asciiDigits(b[3:5])
-		case len(b) > 2:
-			minutes, ok = asciiDigits(b[2:4])
-			rest = 4
-		default:
-			return "", false
 		}
-		if !ok || hours > 23 || minutes > 59 || len(b) < rest {
+		if !ok || minutes > 59 {
 			return "", false
 		}
 		return input[rest:], true

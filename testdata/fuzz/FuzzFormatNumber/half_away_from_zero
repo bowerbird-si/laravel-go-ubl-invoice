@@ -1,3 +1,5 @@
 go test fuzz v1
-float64(1.005)
+
+string("1.005")
+
 int(2)
