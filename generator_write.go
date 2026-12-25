@@ -4,11 +4,10 @@
 package ublinvoice
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"math"
-	"mime"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -194,25 +193,47 @@ func (g *Generator) readAttachmentFile(path string) ([]byte, string, error) {
 }
 
 // detectAttachmentMIME gives the MIME type from the first bytes of the content, and from the
-// extension of the file when they say nothing: application/pdf for a PDF, not what libmagic says.
+// extension of the file when they say nothing: application/pdf for a PDF, not what libmagic says,
+// as PHP asks it. The table is the Rust port's, so that a document does not depend on the mime
+// database of the host.
 func detectAttachmentMIME(path string, data []byte) string {
-	sniffLen := min(len(data), 512)
-	detected := http.DetectContentType(data[:sniffLen])
-	if semi := strings.IndexByte(detected, ';'); semi >= 0 {
-		detected = strings.TrimSpace(detected[:semi])
+	switch {
+	case bytes.HasPrefix(data, []byte("%PDF-")):
+		return "application/pdf"
+	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		return "image/png"
+	case bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF}):
+		return "image/jpeg"
+	case bytes.HasPrefix(data, []byte("GIF87a")), bytes.HasPrefix(data, []byte("GIF89a")):
+		return "image/gif"
+	case len(data) >= 12 && string(data[0:4]) == "RIFF" && string(data[8:12]) == "WEBP":
+		return "image/webp"
 	}
-	if detected != "" && detected != "application/octet-stream" {
-		return detected
-	}
-	if ext := filepath.Ext(path); ext != "" {
-		if byExt := mime.TypeByExtension(ext); byExt != "" {
-			if semi := strings.IndexByte(byExt, ';'); semi >= 0 {
-				byExt = strings.TrimSpace(byExt[:semi])
-			}
-			return byExt
-		}
+	if byExtension, ok := mimeByExtension[strings.ToLower(strings.TrimPrefix(filepath.Ext(path), "."))]; ok {
+		return byExtension
 	}
 	return "application/octet-stream"
+}
+
+// mimeByExtension gives the MIME type of a file extension when the content says nothing: the
+// table of the Rust port, not the mime database of the host.
+var mimeByExtension = map[string]string{
+	"pdf":  "application/pdf",
+	"png":  "image/png",
+	"jpg":  "image/jpeg",
+	"jpeg": "image/jpeg",
+	"gif":  "image/gif",
+	"webp": "image/webp",
+	"svg":  "image/svg+xml",
+	"xml":  "application/xml",
+	"csv":  "text/csv",
+	"txt":  "text/plain",
+	"json": "application/json",
+	"zip":  "application/zip",
+	"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	"odt":  "application/vnd.oasis.opendocument.text",
+	"ods":  "application/vnd.oasis.opendocument.spreadsheet",
 }
 
 func writeAccountingParty(w *xmlWriter, tag string, ap *AccountingParty) {
