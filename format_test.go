@@ -95,13 +95,33 @@ func TestFormatNumberRoundsToAPowerOfTen(t *testing.T) {
 }
 
 func TestFormatNumberWithSeparators(t *testing.T) {
-	got := FormatNumberWith(*dec("1234567.89"), NumberFormatOptions{
-		Decimals:           Ptr(2),
-		DecimalSeparator:   ",",
-		ThousandsSeparator: ".",
-	})
-	if got != "1.234.567,89" {
-		t.Fatalf("got %q, want %q", got, "1.234.567,89")
+	// A separator given as an empty string is written as none, as number_format does in PHP. PHP's
+	// answers for the eight cases are from the generated set of the differential (PHP 8.5, in the
+	// pinned image).
+	for _, tc := range []struct {
+		number         string
+		decimals       *int
+		decimal, group *string
+		want           string
+	}{
+		{"1234567.89", Ptr(2), Ptr(","), Ptr("."), "1.234.567,89"},
+		{"1234567.891", Ptr(2), nil, nil, "1234567.89"},
+		{"1234567.891", Ptr(2), nil, Ptr(""), "1234567.89"},
+		{"1", Ptr(2), Ptr(""), Ptr(""), "100"},
+		{"1234.5", Ptr(2), Ptr(""), Ptr(""), "123450"},
+		{"1234567.891", Ptr(2), Ptr(""), Ptr(""), "123456789"},
+		{"-1234.5678", Ptr(2), Ptr(""), Ptr(""), "-123457"},
+		{"0.5", Ptr(2), Ptr(""), Ptr(""), "050"},
+		{"1000", Ptr(2), Ptr(""), Ptr(""), "100000"},
+		{"1000000.005", Ptr(2), Ptr(""), Ptr(""), "100000001"},
+		{"0.123456789", Ptr(2), Ptr(""), Ptr(""), "012"},
+	} {
+		got := FormatNumberWith(*dec(tc.number), NumberFormatOptions{
+			Decimals: tc.decimals, DecimalSeparator: tc.decimal, ThousandsSeparator: tc.group,
+		})
+		if got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.number, got, tc.want)
+		}
 	}
 }
 

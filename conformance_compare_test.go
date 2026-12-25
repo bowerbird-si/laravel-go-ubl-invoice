@@ -747,12 +747,13 @@ func dumpParty(party *ublinvoice.Party) map[string]any {
 		}
 	}
 	if entity := party.LegalEntity; entity != nil {
-		var attributes map[string]any
+		var attributes any
 		if len(entity.CompanyIDAttributes) > 0 {
-			attributes = map[string]any{}
+			list := map[string]any{}
 			for _, attr := range entity.CompanyIDAttributes {
-				attributes[attr.Name] = attr.Value
+				list[attr.Name] = attr.Value
 			}
+			attributes = list
 		}
 		obj["legal_entity"] = map[string]any{
 			"registration_name": S(entity.RegistrationName), "company_id": S(entity.CompanyID), "company_id_attributes": attributes,
@@ -924,18 +925,15 @@ func diffValues(path string, port, php any, differences *[]string) {
 	if masked(path, port, php) {
 		return
 	}
+	// PHP keeps an empty list for the attributes of a company ID when the element has none, or
+	// nothing when there is no element; the port keeps nothing in both.
+	if strings.HasSuffix(path, "/company_id_attributes") && noAttributes(port) && noAttributes(php) {
+		return
+	}
 	switch p := port.(type) {
 	case map[string]any:
 		q, ok := php.(map[string]any)
 		if !ok {
-			if strings.HasSuffix(path, "/company_id_attributes") {
-				// PHP keeps an empty list for an element without attributes, or nothing; the port
-				// keeps nothing.
-				if !(isEmptyList(php) && len(p) == 0) {
-					*differences = append(*differences, fmt.Sprintf("%s: port %s against PHP %s", path, show(port), show(php)))
-				}
-				return
-			}
 			*differences = append(*differences, fmt.Sprintf("%s: port %s against PHP %s", path, show(port), show(php)))
 			return
 		}
@@ -984,9 +982,16 @@ func sortedKeys(m map[string]any) []string {
 	return keys
 }
 
-func isEmptyList(v any) bool {
-	list, ok := v.([]any)
-	return ok && len(list) == 0
+func noAttributes(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return true
+	case map[string]any:
+		return len(x) == 0
+	case []any:
+		return len(x) == 0
+	}
+	return false
 }
 
 func toFloat(v any) float64 {

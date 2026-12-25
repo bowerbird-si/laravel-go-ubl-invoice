@@ -12,10 +12,12 @@ type NumberFormatOptions struct {
 	// Decimals is the number of digits after the point. Nil or 0 keeps the digits the value has;
 	// a negative count rounds to a power of ten.
 	Decimals *int
-	// DecimalSeparator is written before the fraction digits. Empty is ".".
-	DecimalSeparator string
-	// ThousandsSeparator is written between groups of three integer digits.
-	ThousandsSeparator string
+	// DecimalSeparator is written before the fraction digits. Nil is PHP's default, ".". A pointer
+	// to an empty string writes no separator, as number_format does in PHP: 1 at two places is "100".
+	DecimalSeparator *string
+	// ThousandsSeparator is written between groups of three integer digits. Nil is PHP's default,
+	// which is none.
+	ThousandsSeparator *string
 }
 
 // FormatNumber writes the digits the value has, without trailing zeros.
@@ -36,20 +38,24 @@ func FormatNumberFixed(value Decimal, decimals int) string {
 
 // FormatNumberWith writes a number as PHP's NumberFormatter::format does: with a fixed number of
 // digits after the point, or without one the digits the value has; a negative count rounds to a power
-// of ten. The separators go around the fraction and between groups of three integer digits.
+// of ten. The separators go around the fraction and between groups of three integer digits; a
+// separator that is not given is PHP's default.
 func FormatNumberWith(value Decimal, opts NumberFormatOptions) string {
-	decSep := opts.DecimalSeparator
-	if decSep == "" {
-		decSep = "."
+	decSep, thousandsSep := ".", ""
+	if opts.DecimalSeparator != nil {
+		decSep = *opts.DecimalSeparator
+	}
+	if opts.ThousandsSeparator != nil {
+		thousandsSep = *opts.ThousandsSeparator
 	}
 	if opts.Decimals == nil || *opts.Decimals == 0 {
 		// PHP's `$decimals == null` holds for null and for 0: the digits of the value stay.
-		return formatRounded(value, value.Scale(), decSep, opts.ThousandsSeparator)
+		return formatRounded(value, value.Scale(), decSep, thousandsSep)
 	}
 	if *opts.Decimals < 0 {
-		return formatToTens(value, -*opts.Decimals, opts.ThousandsSeparator)
+		return formatToTens(value, -*opts.Decimals, thousandsSep)
 	}
-	return formatRounded(value, *opts.Decimals, decSep, opts.ThousandsSeparator)
+	return formatRounded(value, *opts.Decimals, decSep, thousandsSep)
 }
 
 func formatRounded(value Decimal, decimals int, decimalSeparator, thousandsSeparator string) string {

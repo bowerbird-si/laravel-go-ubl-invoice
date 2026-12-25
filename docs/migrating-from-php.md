@@ -55,6 +55,7 @@ func read(xml []byte) error {
 | `(new TaxCategory())->setId('S', [])` | `category := ublinvoice.NewTaxCategory()`, `category.ID = ublinvoice.Ptr("S")`, `category.IDAttributes = []ublinvoice.XMLAttr{}` |
 | `(new PaymentMeans())->setPaymentMeansCode('58', [])` | `payment := ublinvoice.NewPaymentMeans()`, `payment.PaymentMeansCode = ublinvoice.Ptr("58")`, `payment.PaymentMeansCodeAttributes = []ublinvoice.XMLAttr{}` |
 | `NumberFormatter::format($n, 2)` | `ublinvoice.FormatNumberFixed(decimal, 2)` |
+| `NumberFormatter::format($n, 2, '', '')` | `ublinvoice.FormatNumberWith(d, ublinvoice.NumberFormatOptions{Decimals: ublinvoice.Ptr(2), DecimalSeparator: ublinvoice.Ptr(""), ThousandsSeparator: ublinvoice.Ptr("")})`. A separator left `nil` is PHP's default (`.` and none); an empty one is written as none, as in PHP |
 | `Generator::$currencyID` | `ublinvoice.WithCurrency`, or `Config.CurrencyID` in the Laravel adapter |
 | `EASCode::ÖSTERREICHISCHE_UMSATZSTEUER_IDENTIFIKATIONSNUMMER` | `ublinvoice.EASCodeOesterreichischeUmsatzsteuerIdentifikationsnummer` (the name is ASCII; the value is the same) |
 
@@ -111,5 +112,5 @@ The example of the PHP package's README (`profile.en16931_peppol_bis3`) puts the
 
 ### Attachments and the currency
 
-- **Attachments (`attachment.file_path`):** `Attachment.Base64Content` keeps bytes in memory as base64, as `base64.StdEncoding.EncodeToString` gives them, and `DecodedBytes()` gives them back. The generator reads a local file only while file attachments are allowed (`ublinvoice.WithAllowFileAttachments(true)`, on in the root package as in PHP and off by default in the Laravel adapter), never one larger than `MaxAttachmentBytes`. MIME types come from magic bytes and the file extension, not from `libmagic`.
+- **Attachments (`attachment.file_path`):** `ublinvoice.AttachmentFromBytes` keeps bytes in memory as base64. The generator reads a local file only while file attachments are allowed (`ublinvoice.WithAllowFileAttachments(true)`, on in the root package as in PHP and off by default in the Laravel adapter), never one larger than `MaxAttachmentBytes`. MIME types come from magic bytes and the file extension, not from `libmagic`.
 - **The currency (`generator.currency_state`):** PHP keeps the currency in a public static. The port takes it per call with `ublinvoice.WithCurrency`, or from `Config.CurrencyID` in the Laravel adapter.

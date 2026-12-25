@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -22,6 +23,39 @@ import (
 const conformanceDir = "testdata/conformance"
 
 // fixtureCases gives the cases of a group with their input and what PHP answered.
+// numberFormatterValue gives the number of a formatter case as PHP receives it: an integer in the case
+// is an integer in PHP too, and a float comes through `DecimalFromFloat`, as in the Rust port's test.
+func numberFormatterValue(v any) (ublinvoice.Decimal, bool) {
+	number, ok := v.(json.Number)
+	if !ok {
+		return decimalOf(v)
+	}
+	if integer, err := strconv.ParseInt(number.String(), 10, 64); err == nil {
+		return ublinvoice.DecimalFromInt64(integer), true
+	}
+	f, err := number.Float64()
+	if err != nil {
+		return ublinvoice.Decimal{}, false
+	}
+	d, err := ublinvoice.DecimalFromFloat(f)
+	return d, err == nil
+}
+
+// numberFormatterOptions gives the decimals and the separators of a formatter case. A separator the case
+// does not give is nil, PHP's default; one it gives is passed on, an empty string too.
+func numberFormatterOptions(input map[string]any) (decimals *int, decimalSeparator, thousandsSeparator *string) {
+	if input["decimals"] != nil {
+		decimals = optInt(input["decimals"])
+	}
+	if given, ok := input["decimal_separator"].(string); ok {
+		decimalSeparator = ublinvoice.Ptr(given)
+	}
+	if given, ok := input["thousands_separator"].(string); ok {
+		thousandsSeparator = ublinvoice.Ptr(given)
+	}
+	return decimals, decimalSeparator, thousandsSeparator
+}
+
 func fixtureCases(t *testing.T, group string) []map[string]any {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(conformanceDir, group+".json"))
@@ -68,18 +102,13 @@ func TestConformanceNumberFormatter(t *testing.T) {
 		id := textOf(c["id"])
 		t.Run(id, func(t *testing.T) {
 			input := caseField(c, "input")
-			value, ok := decimalOf(input["number"])
+			value, ok := numberFormatterValue(input["number"])
 			if !ok {
 				t.Fatalf("the number is not a decimal")
 			}
-			var decimals *int
-			if input["decimals"] != nil {
-				decimals = optInt(input["decimals"])
-			}
+			decimals, decimalSeparator, thousandsSeparator := numberFormatterOptions(input)
 			got := ublinvoice.FormatNumberWith(value, ublinvoice.NumberFormatOptions{
-				Decimals:           decimals,
-				DecimalSeparator:   textOf(input["decimal_separator"]),
-				ThousandsSeparator: textOf(input["thousands_separator"]),
+				Decimals: decimals, DecimalSeparator: decimalSeparator, ThousandsSeparator: thousandsSeparator,
 			})
 			want := textOf(caseField(c, "expected")["value"])
 			if port, documented := portText[id]; documented {
@@ -121,20 +150,9 @@ func TestDecimalMatchesTheReferenceModel(t *testing.T) {
 				}
 			case "decimal.format":
 				if d, err := ublinvoice.ParseDecimal(textOf(input["text"])); err == nil {
-					var decimals *int
-					if input["decimals"] != nil {
-						decimals = optInt(input["decimals"])
-					}
-					// PHP's defaults where the case gives no separator.
-					separator, thousands := ".", ""
-					if given, ok := input["decimal_separator"].(string); ok {
-						separator = given
-					}
-					if given, ok := input["thousands_separator"].(string); ok {
-						thousands = given
-					}
+					decimals, decimalSeparator, thousandsSeparator := numberFormatterOptions(input)
 					value = ublinvoice.FormatNumberWith(d, ublinvoice.NumberFormatOptions{
-						Decimals: decimals, DecimalSeparator: separator, ThousandsSeparator: thousands,
+						Decimals: decimals, DecimalSeparator: decimalSeparator, ThousandsSeparator: thousandsSeparator,
 					})
 				} else {
 					status = "error"
@@ -154,11 +172,6 @@ func TestDecimalMatchesTheReferenceModel(t *testing.T) {
 				t.Fatalf("status %q, want %q", status, expected["status"])
 			}
 			want := show(expected["value"])
-			if op == "decimal.format" && id == "decimal-format-no-separators" {
-				// PHP and the Rust port join the digits for an empty decimal separator. Go's options
-				// have no way to ask for that: an empty separator is the point.
-				want = `"1000.5"`
-			}
 			if status == "ok" && show(value) != want {
 				t.Fatalf("got %s, want %s", show(value), want)
 			}

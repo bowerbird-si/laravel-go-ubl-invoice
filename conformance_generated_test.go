@@ -139,7 +139,7 @@ func TestGeneratedNumberFormatterMatchesPHP(t *testing.T) {
 		input := caseField(c, "input")
 		php := textOf(caseField(fixture, "expected")["value"])
 		// An integer in the case is an integer in PHP too; only a float goes through `DecimalFromFloat`.
-		value, ok := decimalOf(input["number"])
+		value, ok := numberFormatterValue(input["number"])
 		if !ok {
 			all.add(differs("port-error", "ublinvoice: invalid numeric value"))
 			continue
@@ -154,18 +154,7 @@ func TestGeneratedNumberFormatterMatchesPHP(t *testing.T) {
 }
 
 func numberVerdict(input map[string]any, value ublinvoice.Decimal, php string) verdict {
-	// PHP's defaults where the case gives no separator.
-	separator, thousands := ".", ""
-	if given, ok := input["decimal_separator"].(string); ok {
-		separator = given
-	}
-	if given, ok := input["thousands_separator"].(string); ok {
-		thousands = given
-	}
-	var decimals *int
-	if input["decimals"] != nil {
-		decimals = optInt(input["decimals"])
-	}
+	decimals, separator, thousands := numberFormatterOptions(input)
 	actual := ublinvoice.FormatNumberWith(value, ublinvoice.NumberFormatOptions{
 		Decimals: decimals, DecimalSeparator: separator, ThousandsSeparator: thousands,
 	})
@@ -347,5 +336,20 @@ func TestGeneratedReadMatchesPHP(t *testing.T) {
 	}
 	if os.Getenv("UBL_CONFORMANCE_STRICT") != "" {
 		all.strictFail(t, "read")
+	}
+}
+
+// TestConformanceWriteDocuments gives the documents the port writes from the write cases of the fixtures
+// to the directory named by `UBL_CONFORMANCE_OUT`, to check them against the schemas outside CI. Without
+// the directory the test does nothing.
+func TestConformanceWriteDocuments(t *testing.T) {
+	outDir := os.Getenv("UBL_CONFORMANCE_OUT")
+	if outDir == "" {
+		return
+	}
+	for _, c := range fixtureCases(t, "write") {
+		if xml, err := writeGenerated(t, c); err == nil {
+			_ = os.WriteFile(filepath.Join(outDir, textOf(c["id"])+".xml"), []byte(xml), 0o644)
+		}
 	}
 }
