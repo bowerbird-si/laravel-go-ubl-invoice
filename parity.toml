@@ -12,8 +12,8 @@ url = "https://github.com/num-num/ubl-invoice"
 [fixtures]
 # The fixtures come from their owner, the Rust port of num-num/ubl-invoice.
 # `scripts/kit parity sync` copies them into `path`; ability ids are shared.
-count = 164
-source = "github.com/bowerbird-si/laravel-rust-ubl-invoice@cec5a31d5545229142625edf6b9d3b5fdf00ee38:conformance/fixtures"
+count = 179
+source = "github.com/bowerbird-si/laravel-rust-ubl-invoice@7f3de594d152de13b1a7024e80c6b14efe8657fe:conformance/fixtures"
 path = "testdata/conformance"
 
 [parity]
@@ -495,3 +495,75 @@ tests = [
   "conformance_test.go::TestConformanceCodeLists",
   "testdata/conformance/codelists.json#codelist-vat-exemption-code",
 ]
+
+[[ability]]
+id = "generator.currency_state"
+upstream = "Generator::$currencyID (public static)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "generator.element_order"
+upstream = "Invoice::xmlSerialize() and the other xmlSerialize() methods: the order of the elements"
+status = "planned"
+core = true
+
+[[ability]]
+id = "generator.schema_requirements"
+upstream = "Generator writes a model without checking it against the UBL 2.1 schemas"
+status = "planned"
+core = true
+
+[[ability]]
+id = "payment_terms.amount_currency"
+upstream = "PaymentTerms::xmlSerialize(): cbc:Amount with currencyID from Generator::$currencyID"
+status = "planned"
+core = true
+
+[[ability]]
+id = "classified_tax_category.exemption_reason"
+upstream = "ClassifiedTaxCategory::xmlSerialize(): cbc:TaxExemptionReasonCode and cbc:TaxExemptionReason"
+status = "planned"
+core = true
+
+[[ability]]
+id = "generator.attribute_names"
+upstream = "setStandardItemIdentification($id, $attributes) and the other setters that take attributes"
+status = "planned"
+core = true
+
+[[ability]]
+id = "payment_mandate.account"
+upstream = "PaymentMandate::setPayeeFinancialAccount()"
+status = "planned"
+core = false
+
+[[ability]]
+id = "reader.typed_values"
+upstream = "ReaderHelper::getTagValue() with (float), (int), filter_var() and Carbon for the typed elements"
+status = "planned"
+core = true
+
+[[ability]]
+id = "reader.repeated_element"
+upstream = "ReaderHelper::getTag(): the first element of a name in a document"
+status = "planned"
+core = true
+
+[[ability]]
+id = "reader.issue_date"
+upstream = "Invoice::getIssueDate(): ?DateTime"
+status = "planned"
+core = false
+
+[[ability]]
+id = "model.amounts"
+upstream = "Every amount, quantity, percent and multiplier is a float (setTaxAmount(float $taxAmount), setPercent(float $percent), ...)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "reader.well_formedness"
+upstream = "libxml 2.9.14 through Sabre\\Xml\\Service: what is well-formed XML, and what else libxml refuses"
+status = "planned"
+core = true

@@ -7105,6 +7105,740 @@
                 }
             },
             "notes": "Two tax categories in a tax subtotal: PHP keeps the last."
+        },
+        {
+            "id": "read-namespace-written-with-references",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents&#45;2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "ok",
+                "document": {
+                    "kind": "Invoice",
+                    "ubl_version_id": null,
+                    "customization_id": null,
+                    "profile_id": null,
+                    "id": "INV-2026-0001",
+                    "copy_indicator": false,
+                    "issue_date": "2026-01-15",
+                    "issue_time": "10:30:00",
+                    "due_date": null,
+                    "invoice_type_code": 380,
+                    "note": null,
+                    "tax_point_date": null,
+                    "document_currency_code": "EUR",
+                    "tax_currency_code": null,
+                    "accounting_cost_code": null,
+                    "buyer_reference": null,
+                    "invoice_period": null,
+                    "order_reference": null,
+                    "billing_reference": null,
+                    "contract_document_reference": null,
+                    "despatch_document_reference": null,
+                    "receipt_document_reference": null,
+                    "originator_document_reference": null,
+                    "project_reference": null,
+                    "additional_document_references": [],
+                    "accounting_supplier_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": null,
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": null,
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "payee_party": null,
+                    "delivery": null,
+                    "payment_means": [],
+                    "payment_terms": null,
+                    "allowance_charges": [],
+                    "tax_total": {
+                        "tax_amount": 21,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 21,
+                                "percent": null,
+                                "tax_category": {
+                                    "id": "S",
+                                    "name": null,
+                                    "percent": 21,
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": null,
+                                    "tax_scheme": {
+                                        "id": "VAT",
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "allowance_total_amount": null,
+                        "charge_total_amount": null,
+                        "prepaid_amount": null,
+                        "payable_rounding_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "lines": [
+                        {
+                            "id": "1",
+                            "note": null,
+                            "quantity": 2,
+                            "unit_code": null,
+                            "unit_code_list_id": null,
+                            "line_extension_amount": 100,
+                            "accounting_cost_code": null,
+                            "accounting_cost": null,
+                            "invoice_period": null,
+                            "order_line_reference": null,
+                            "allowance_charges": [],
+                            "tax_total": null,
+                            "item": {
+                                "description": null,
+                                "name": "Advisory hours",
+                                "buyers_item_identification": null,
+                                "sellers_item_identification": null,
+                                "standard_item_identification": null,
+                                "origin_country": null,
+                                "commodity_classification": null,
+                                "classified_tax_category": null,
+                                "additional_item_properties_count": 0
+                            },
+                            "price": {
+                                "price_amount": 50,
+                                "base_quantity": null,
+                                "unit_code": null,
+                                "unit_code_list_id": null,
+                                "allowance_charge": null
+                            }
+                        }
+                    ]
+                }
+            },
+            "notes": "The cac namespace is written with a character reference: &#45; for the hyphen. The reference is the character, so the line is in the aggregate components namespace."
+        },
+        {
+            "id": "read-empty-namespace-prefix",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:p=\"\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "xmlns:p: Empty XML namespace is not allowed\n on line 2, column 249"
+            },
+            "notes": "A prefix declared to no namespace (xmlns:p=\"\"), used by nothing: PHP refuses the document, as XML 1.0 does."
+        },
+        {
+            "id": "read-xml-in-another-case",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xmL version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "Invalid PI name\n on line 1, column 6"
+            },
+            "notes": "The name of the declaration in another case: a processing instruction with a target that is reserved. PHP refuses the document."
+        },
+        {
+            "id": "read-xmlns-prefix-in-a-name",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <xmlns:a/>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "Namespace prefix xmlns on a is not defined\n on line 7, column 10"
+            },
+            "notes": "An element whose prefix is xmlns, which is reserved for declarations. PHP refuses the document."
+        },
+        {
+            "id": "read-no-whitespace-between-attributes",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID a=\"1\"b=\"2\">INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "attributes construct error\n on line 3, column 15"
+            },
+            "notes": "Two attributes with no whitespace between them. PHP refuses the document."
+        },
+        {
+            "id": "read-markup-in-attribute-value",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID a=\"x<y\">INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "Unescaped '<' not allowed in attributes values\n on line 3, column 14"
+            },
+            "notes": "A < in an attribute value. PHP refuses the document."
+        },
+        {
+            "id": "read-reference-after-the-root",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>&#32;"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "Extra content at the end of the document\n on line 12, column 11"
+            },
+            "notes": "A character reference after the root element is content outside the root. PHP refuses the document."
+        },
+        {
+            "id": "read-declaration-after-attribute",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" p:x=\"1\" xmlns:p=\"urn:x\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "ok",
+                "document": {
+                    "kind": "Invoice",
+                    "ubl_version_id": null,
+                    "customization_id": null,
+                    "profile_id": null,
+                    "id": "INV-2026-0001",
+                    "copy_indicator": false,
+                    "issue_date": "2026-01-15",
+                    "issue_time": "10:30:00",
+                    "due_date": null,
+                    "invoice_type_code": 380,
+                    "note": null,
+                    "tax_point_date": null,
+                    "document_currency_code": "EUR",
+                    "tax_currency_code": null,
+                    "accounting_cost_code": null,
+                    "buyer_reference": null,
+                    "invoice_period": null,
+                    "order_reference": null,
+                    "billing_reference": null,
+                    "contract_document_reference": null,
+                    "despatch_document_reference": null,
+                    "receipt_document_reference": null,
+                    "originator_document_reference": null,
+                    "project_reference": null,
+                    "additional_document_references": [],
+                    "accounting_supplier_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": null,
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": null,
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "payee_party": null,
+                    "delivery": null,
+                    "payment_means": [],
+                    "payment_terms": null,
+                    "allowance_charges": [],
+                    "tax_total": {
+                        "tax_amount": 21,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 21,
+                                "percent": null,
+                                "tax_category": {
+                                    "id": "S",
+                                    "name": null,
+                                    "percent": 21,
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": null,
+                                    "tax_scheme": {
+                                        "id": "VAT",
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "allowance_total_amount": null,
+                        "charge_total_amount": null,
+                        "prepaid_amount": null,
+                        "payable_rounding_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "lines": [
+                        {
+                            "id": "1",
+                            "note": null,
+                            "quantity": 2,
+                            "unit_code": null,
+                            "unit_code_list_id": null,
+                            "line_extension_amount": 100,
+                            "accounting_cost_code": null,
+                            "accounting_cost": null,
+                            "invoice_period": null,
+                            "order_line_reference": null,
+                            "allowance_charges": [],
+                            "tax_total": null,
+                            "item": {
+                                "description": null,
+                                "name": "Advisory hours",
+                                "buyers_item_identification": null,
+                                "sellers_item_identification": null,
+                                "standard_item_identification": null,
+                                "origin_country": null,
+                                "commodity_classification": null,
+                                "classified_tax_category": null,
+                                "additional_item_properties_count": 0
+                            },
+                            "price": {
+                                "price_amount": 50,
+                                "base_quantity": null,
+                                "unit_code": null,
+                                "unit_code_list_id": null,
+                                "allowance_charge": null
+                            }
+                        }
+                    ]
+                }
+            },
+            "notes": "An attribute with a prefix comes before the declaration of its prefix in the same start tag: a declaration applies to the whole element. PHP reads the document."
+        },
+        {
+            "id": "read-default-namespace-taken-away",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <InvoiceLine xmlns=\"\"/>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "ok",
+                "document": {
+                    "kind": "Invoice",
+                    "ubl_version_id": null,
+                    "customization_id": null,
+                    "profile_id": null,
+                    "id": "INV-2026-0001",
+                    "copy_indicator": false,
+                    "issue_date": "2026-01-15",
+                    "issue_time": "10:30:00",
+                    "due_date": null,
+                    "invoice_type_code": 380,
+                    "note": null,
+                    "tax_point_date": null,
+                    "document_currency_code": "EUR",
+                    "tax_currency_code": null,
+                    "accounting_cost_code": null,
+                    "buyer_reference": null,
+                    "invoice_period": null,
+                    "order_reference": null,
+                    "billing_reference": null,
+                    "contract_document_reference": null,
+                    "despatch_document_reference": null,
+                    "receipt_document_reference": null,
+                    "originator_document_reference": null,
+                    "project_reference": null,
+                    "additional_document_references": [],
+                    "accounting_supplier_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": null,
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": null,
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "payee_party": null,
+                    "delivery": null,
+                    "payment_means": [],
+                    "payment_terms": null,
+                    "allowance_charges": [],
+                    "tax_total": {
+                        "tax_amount": 21,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 21,
+                                "percent": null,
+                                "tax_category": {
+                                    "id": "S",
+                                    "name": null,
+                                    "percent": 21,
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": null,
+                                    "tax_scheme": {
+                                        "id": "VAT",
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "allowance_total_amount": null,
+                        "charge_total_amount": null,
+                        "prepaid_amount": null,
+                        "payable_rounding_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "lines": [
+                        {
+                            "id": "1",
+                            "note": null,
+                            "quantity": 2,
+                            "unit_code": null,
+                            "unit_code_list_id": null,
+                            "line_extension_amount": 100,
+                            "accounting_cost_code": null,
+                            "accounting_cost": null,
+                            "invoice_period": null,
+                            "order_line_reference": null,
+                            "allowance_charges": [],
+                            "tax_total": null,
+                            "item": {
+                                "description": null,
+                                "name": "Advisory hours",
+                                "buyers_item_identification": null,
+                                "sellers_item_identification": null,
+                                "standard_item_identification": null,
+                                "origin_country": null,
+                                "commodity_classification": null,
+                                "classified_tax_category": null,
+                                "additional_item_properties_count": 0
+                            },
+                            "price": {
+                                "price_amount": 50,
+                                "base_quantity": null,
+                                "unit_code": null,
+                                "unit_code_list_id": null,
+                                "allowance_charge": null
+                            }
+                        }
+                    ]
+                }
+            },
+            "notes": "An InvoiceLine in no namespace, because xmlns=\"\" takes the default namespace away from it, is not a line: PHP reads one line."
+        },
+        {
+            "id": "read-stylesheet-instruction",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<?xml-stylesheet type=\"text/xsl\" href=\"invoice.xsl\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "ok",
+                "document": {
+                    "kind": "Invoice",
+                    "ubl_version_id": null,
+                    "customization_id": null,
+                    "profile_id": null,
+                    "id": "INV-2026-0001",
+                    "copy_indicator": false,
+                    "issue_date": "2026-01-15",
+                    "issue_time": "10:30:00",
+                    "due_date": null,
+                    "invoice_type_code": 380,
+                    "note": null,
+                    "tax_point_date": null,
+                    "document_currency_code": "EUR",
+                    "tax_currency_code": null,
+                    "accounting_cost_code": null,
+                    "buyer_reference": null,
+                    "invoice_period": null,
+                    "order_reference": null,
+                    "billing_reference": null,
+                    "contract_document_reference": null,
+                    "despatch_document_reference": null,
+                    "receipt_document_reference": null,
+                    "originator_document_reference": null,
+                    "project_reference": null,
+                    "additional_document_references": [],
+                    "accounting_supplier_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": null,
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": null,
+                        "party": {
+                            "endpoint_id": null,
+                            "endpoint_id_scheme_id": null,
+                            "party_identification_id": null,
+                            "party_identification_scheme_id": null,
+                            "party_identification_scheme_name": null,
+                            "name": null,
+                            "postal_address": null,
+                            "physical_location": null,
+                            "party_tax_scheme": null,
+                            "legal_entity": null,
+                            "contact": null
+                        },
+                        "accounting_contact": null
+                    },
+                    "payee_party": null,
+                    "delivery": null,
+                    "payment_means": [],
+                    "payment_terms": null,
+                    "allowance_charges": [],
+                    "tax_total": {
+                        "tax_amount": 21,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 21,
+                                "percent": null,
+                                "tax_category": {
+                                    "id": "S",
+                                    "name": null,
+                                    "percent": 21,
+                                    "tax_exemption_reason": null,
+                                    "tax_exemption_reason_code": null,
+                                    "tax_scheme": {
+                                        "id": "VAT",
+                                        "name": null,
+                                        "tax_type_code": null,
+                                        "currency_code": null
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "allowance_total_amount": null,
+                        "charge_total_amount": null,
+                        "prepaid_amount": null,
+                        "payable_rounding_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "lines": [
+                        {
+                            "id": "1",
+                            "note": null,
+                            "quantity": 2,
+                            "unit_code": null,
+                            "unit_code_list_id": null,
+                            "line_extension_amount": 100,
+                            "accounting_cost_code": null,
+                            "accounting_cost": null,
+                            "invoice_period": null,
+                            "order_line_reference": null,
+                            "allowance_charges": [],
+                            "tax_total": null,
+                            "item": {
+                                "description": null,
+                                "name": "Advisory hours",
+                                "buyers_item_identification": null,
+                                "sellers_item_identification": null,
+                                "standard_item_identification": null,
+                                "origin_country": null,
+                                "commodity_classification": null,
+                                "classified_tax_category": null,
+                                "additional_item_properties_count": 0
+                            },
+                            "price": {
+                                "price_amount": 50,
+                                "base_quantity": null,
+                                "unit_code": null,
+                                "unit_code_list_id": null,
+                                "allowance_charge": null
+                            }
+                        }
+                    ]
+                }
+            },
+            "notes": "A processing instruction whose target is xml-stylesheet, between the declaration and the root. libxml allows that name, as it allows xml-model."
+        },
+        {
+            "id": "read-namespace-name-with-a-space",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:p=\"urn:x y\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "xmlns:p: 'urn:x y' is not a valid URI\n on line 2, column 256"
+            },
+            "notes": "A namespace name with a space in it. libxml refuses it as not a URI; the port reads the document."
+        },
+        {
+            "id": "read-xml-space-value",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xml:space=\"x\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "Invalid value \"x\" for xml:space : \"default\" or \"preserve\" expected\n on line 2, column 252"
+            },
+            "notes": "xml:space with a value other than default or preserve. libxml refuses it; the port reads the document."
+        },
+        {
+            "id": "read-forbidden-character-in-comment",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n <!--\u0001-->\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "xmlParseComment: invalid xmlChar value 1\n on line 2, column 6"
+            },
+            "notes": "A character XML 1.0 does not allow (U+0001) in a comment. PHP refuses the document."
+        },
+        {
+            "id": "read-double-hyphen-in-comment",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n <!-- a -- b -->\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "Double hyphen within comment: <!-- a \n on line 2, column 9"
+            },
+            "notes": "Two hyphens inside a comment. PHP refuses the document."
+        },
+        {
+            "id": "read-instruction-target-xmlversion",
+            "ability": "reader.parse",
+            "op": "read.raw_xml",
+            "input": {
+                "xml": "<?xml version=\"1.0\"?>\n<?xmlversion version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\">\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty><cac:Party><cbc:Name>Acme Example BV</cbc:Name></cac:Party></cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty><cac:Party><cbc:Name>Beta Example NV</cbc:Name></cac:Party></cac:AccountingCustomerParty>\n <cac:TaxTotal><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount><cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>21.00</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>\n <cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount></cac:LegalMonetaryTotal>\n <cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID=\"EUR\">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>\n</Invoice>"
+            },
+            "expected": {
+                "status": "error",
+                "exception": "LibXMLException",
+                "message": "xmlParsePITarget: invalid name prefix 'xml'\n on line 2, column 13"
+            },
+            "notes": "A processing instruction whose target begins with xml in another way than xml-stylesheet and xml-model. libxml refuses the name; the port reads the document."
         }
     ]
 }

@@ -404,8 +404,8 @@ func sortedKeysString(m map[string]string) []string {
 
 func TestConformanceRead(t *testing.T) {
 	cases := fixtureCases(t, "read")
-	if len(cases) != 61 {
-		t.Fatalf("%d cases, want 61", len(cases))
+	if len(cases) != 76 {
+		t.Fatalf("%d cases, want 76", len(cases))
 	}
 	reader := ublinvoice.NewReader()
 
@@ -436,6 +436,11 @@ func TestConformanceRead(t *testing.T) {
 		"read-declaration-other-version", "read-empty-document", "read-space-only-document",
 		"read-plain-text", "read-lower-case-root", "read-other-root", "read-text-after-root",
 		"read-two-roots", "read-undeclared-prefix",
+		// What XML 1.0 requires, which the reader checks itself; libxml refuses each of these.
+		"read-empty-namespace-prefix", "read-xml-in-another-case", "read-xmlns-prefix-in-a-name",
+		"read-no-whitespace-between-attributes", "read-markup-in-attribute-value",
+		"read-reference-after-the-root", "read-forbidden-character-in-comment",
+		"read-double-hyphen-in-comment",
 	} {
 		bothRefuse[id] = true
 	}
@@ -504,10 +509,19 @@ func TestConformanceRead(t *testing.T) {
 				}
 			}
 
-			invoice := document.Invoice
-			switch id {
-			// PHP throws a TypeError when cac:TaxTotal is absent; the port reads the document.
-			case "read-invoice-simple":
+		invoice := document.Invoice
+		switch id {
+		// libxml refuses these and the port reads them: a namespace name that is not a URI,
+		// `xml:space` with another value than default or preserve, and a processing instruction
+		// whose target begins with xml in another way than xml-stylesheet and xml-model
+		// (Migrating from PHP).
+		case "read-namespace-name-with-a-space", "read-xml-space-value", "read-instruction-target-xmlversion":
+			if textOf(expected["status"]) != "error" || invoice == nil || invoice.ID == nil ||
+				*invoice.ID != "INV-2026-0001" || len(invoice.InvoiceLines) != 1 {
+				t.Fatalf("case %s: PHP refused the document, and the port does not read it as it should", id)
+			}
+		// PHP throws a TypeError when cac:TaxTotal is absent; the port reads the document.
+		case "read-invoice-simple":
 				if invoice == nil || invoice.ID == nil || *invoice.ID != "INV-2026-0001" || invoice.TaxTotal != nil ||
 					invoice.IssueTime != nil || len(invoice.InvoiceLines) != 1 {
 					t.Fatalf("case %s: the invoice is not read as the port reads it", id)
