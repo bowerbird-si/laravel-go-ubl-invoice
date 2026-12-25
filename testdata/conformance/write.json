@@ -880,6 +880,2469 @@
                 "status": "ok",
                 "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-FILE-01</cbc:ID>\n <cbc:IssueDate>2026-04-05</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AdditionalDocumentReference>\n  <cbc:ID>DOC-FILE-1</cbc:ID>\n  <cac:Attachment>\n   <cbc:EmbeddedDocumentBinaryObject mimeCode=\"application/pdf\" filename=\"sample-synthetic.pdf\">JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZz4+ZW5kb2JqCnRyYWlsZXI8PC9Sb290IDEgMCBSPj4KJSVFT0YK</cbc:EmbeddedDocumentBinaryObject>\n  </cac:Attachment>\n </cac:AdditionalDocumentReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">0.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">0.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">0.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">25.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"C62\">1</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">25.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Item</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">25</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
             }
+        },
+        {
+            "id": "write-invoice-everything",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV",
+                            "postal_address": {
+                                "street_name": "Example Street 1",
+                                "city_name": "Exampleville",
+                                "postal_zone": "9999",
+                                "address_lines": [
+                                    {
+                                        "line": "Building 4"
+                                    }
+                                ],
+                                "country": {
+                                    "identification_code": "BE"
+                                }
+                            },
+                            "party_tax_scheme": {
+                                "company_id": "BE0123456789",
+                                "tax_scheme": {
+                                    "id": "VAT"
+                                }
+                            },
+                            "legal_entity": {
+                                "registration_name": "Acme Example BV",
+                                "company_id": "BE0123456789",
+                                "company_id_attributes": {
+                                    "schemeID": "0208"
+                                }
+                            },
+                            "contact": {
+                                "name": "Accounts Receivable",
+                                "electronic_mail": "ar@supplier.example.test"
+                            }
+                        },
+                        "accounting_contact": {
+                            "name": "Billing"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "supplier_assigned_account_id": "CUST-ACC-1",
+                        "party": {
+                            "name": "Beta Example NV",
+                            "postal_address": {
+                                "city_name": "Customerville",
+                                "country": {
+                                    "identification_code": "NL"
+                                }
+                            },
+                            "party_tax_scheme": {
+                                "company_id": "NL987654321B01",
+                                "tax_scheme": {
+                                    "id": "VAT"
+                                }
+                            },
+                            "legal_entity": {
+                                "registration_name": "Beta Example NV"
+                            }
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours",
+                                "classified_tax_category": {
+                                    "id": "S",
+                                    "percent": 21,
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    },
+                                    "id_attributes": []
+                                }
+                            },
+                            "price": {
+                                "price_amount": 50
+                            },
+                            "allowance_charges": [
+                                {
+                                    "charge_indicator": false,
+                                    "amount": 5,
+                                    "tax_category": {
+                                        "id": "S",
+                                        "percent": 21,
+                                        "tax_scheme": {
+                                            "id": "VAT"
+                                        },
+                                        "id_attributes": []
+                                    }
+                                }
+                            ],
+                            "tax_total": {
+                                "tax_amount": 21,
+                                "tax_sub_totals": [
+                                    {
+                                        "taxable_amount": 100,
+                                        "tax_amount": 21,
+                                        "tax_category": {
+                                            "id": "S",
+                                            "percent": 21,
+                                            "tax_scheme": {
+                                                "id": "VAT"
+                                            },
+                                            "id_attributes": []
+                                        }
+                                    }
+                                ]
+                            },
+                            "order_line_reference": {
+                                "line_id": "1"
+                            }
+                        }
+                    ],
+                    "due_date": "2026-02-14",
+                    "note": "Two lines",
+                    "tax_point_date": "2026-01-31",
+                    "buyer_reference": "BUYER-REF-7",
+                    "invoice_period": {
+                        "start_date": "2026-01-01",
+                        "end_date": "2026-01-31"
+                    },
+                    "order_reference": {
+                        "id": "ORDER-1"
+                    },
+                    "billing_reference": {
+                        "invoice_document_reference": {
+                            "original_invoice_id": "INV-2026-0000"
+                        }
+                    },
+                    "despatch_document_reference": {
+                        "id": "DESPATCH-1"
+                    },
+                    "receipt_document_reference": {
+                        "id": "RECEIPT-1"
+                    },
+                    "originator_document_reference": {
+                        "id": "ORIGIN-1"
+                    },
+                    "contract_document_reference": {
+                        "id": "CONTRACT-1"
+                    },
+                    "additional_document_references": [
+                        {
+                            "id": "DOC-1",
+                            "document_type_code": "1301"
+                        }
+                    ],
+                    "project_reference": {
+                        "id": "PROJECT-1"
+                    },
+                    "payee_party": {
+                        "party_identification_id": "PAYEE-1",
+                        "party_name": "Payee Example BV",
+                        "party_legal_entity_company_id": "BE0987654321"
+                    },
+                    "delivery": {
+                        "actual_delivery_date": "2026-01-16",
+                        "delivery_location": {
+                            "city_name": "Deliveryville"
+                        },
+                        "delivery_party": {
+                            "name": "Receiving Dock"
+                        }
+                    },
+                    "payment_means": [
+                        {
+                            "payment_means_code": "30",
+                            "payment_due_date": "2026-02-14",
+                            "payee_financial_account": {
+                                "id": "BE00000000000000",
+                                "name": "Example Account"
+                            }
+                        },
+                        {
+                            "payment_means_code": "49",
+                            "payment_id": "MANDATE-1",
+                            "payment_mandate": {
+                                "id": "MANDATE-1",
+                                "payee_financial_account": {
+                                    "id": "BE11111111111111"
+                                }
+                            }
+                        }
+                    ],
+                    "payment_terms": {
+                        "note": "Pay within 30 days",
+                        "amount": 121,
+                        "settlement_period": {
+                            "start_date": "2026-01-01",
+                            "end_date": "2026-01-31"
+                        }
+                    },
+                    "allowance_charges": [
+                        {
+                            "charge_indicator": false,
+                            "allowance_charge_reason": "Discount",
+                            "amount": 10,
+                            "tax_category": {
+                                "id": "S",
+                                "percent": 21,
+                                "tax_scheme": {
+                                    "id": "VAT"
+                                }
+                            }
+                        }
+                    ],
+                    "tax_total": {
+                        "tax_amount": 21,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 21,
+                                "percent": 21,
+                                "tax_category": {
+                                    "id": "S",
+                                    "percent": 21,
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    },
+                                    "id_attributes": []
+                                }
+                            }
+                        ]
+                    }
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:DueDate>2026-02-14</cbc:DueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:Note>Two lines</cbc:Note>\n <cbc:TaxPointDate>2026-01-31</cbc:TaxPointDate>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cbc:BuyerReference>BUYER-REF-7</cbc:BuyerReference>\n <cac:InvoicePeriod>\n  <cbc:StartDate>2026-01-01</cbc:StartDate>\n  <cbc:EndDate>2026-01-31</cbc:EndDate>\n </cac:InvoicePeriod>\n <cac:OrderReference>\n  <cbc:ID>ORDER-1</cbc:ID>\n </cac:OrderReference>\n <cac:BillingReference>\n  <cac:InvoiceDocumentReference>\n   <cbc:ID>INV-2026-0000</cbc:ID>\n  </cac:InvoiceDocumentReference>\n </cac:BillingReference>\n <cac:ContractDocumentReference>\n  <cbc:ID>CONTRACT-1</cbc:ID>\n </cac:ContractDocumentReference>\n <cac:DespatchDocumentReference>\n  <cbc:ID>DESPATCH-1</cbc:ID>\n </cac:DespatchDocumentReference>\n <cac:ReceiptDocumentReference>\n  <cbc:ID>RECEIPT-1</cbc:ID>\n </cac:ReceiptDocumentReference>\n <cac:AdditionalDocumentReference>\n  <cbc:ID>DOC-1</cbc:ID>\n  <cbc:DocumentTypeCode>1301</cbc:DocumentTypeCode>\n </cac:AdditionalDocumentReference>\n <cac:OriginatorDocumentReference>\n  <cbc:ID>ORIGIN-1</cbc:ID>\n </cac:OriginatorDocumentReference>\n <cac:ProjectReference>\n  <cbc:ID>PROJECT-1</cbc:ID>\n </cac:ProjectReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n   <cac:PostalAddress>\n    <cbc:StreetName>Example Street 1</cbc:StreetName>\n    <cbc:CityName>Exampleville</cbc:CityName>\n    <cbc:PostalZone>9999</cbc:PostalZone>\n    <cac:AddressLine>\n     <cbc:Line>Building 4</cbc:Line>\n    </cac:AddressLine>\n    <cac:Country>\n     <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n    </cac:Country>\n   </cac:PostalAddress>\n   <cac:PartyTaxScheme>\n    <cbc:CompanyID>BE0123456789</cbc:CompanyID>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:PartyTaxScheme>\n   <cac:PartyLegalEntity>\n    <cbc:RegistrationName>Acme Example BV</cbc:RegistrationName>\n    <cbc:CompanyID schemeID=\"0208\">BE0123456789</cbc:CompanyID>\n   </cac:PartyLegalEntity>\n   <cac:Contact>\n    <cbc:Name>Accounts Receivable</cbc:Name>\n    <cbc:ElectronicMail>ar@supplier.example.test</cbc:ElectronicMail>\n   </cac:Contact>\n  </cac:Party>\n  <cac:AccountingContact>\n   <cbc:Name>Billing</cbc:Name>\n  </cac:AccountingContact>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cbc:SupplierAssignedAccountID>CUST-ACC-1</cbc:SupplierAssignedAccountID>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n   <cac:PostalAddress>\n    <cbc:CityName>Customerville</cbc:CityName>\n    <cac:Country>\n     <cbc:IdentificationCode>NL</cbc:IdentificationCode>\n    </cac:Country>\n   </cac:PostalAddress>\n   <cac:PartyTaxScheme>\n    <cbc:CompanyID>NL987654321B01</cbc:CompanyID>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:PartyTaxScheme>\n   <cac:PartyLegalEntity>\n    <cbc:RegistrationName>Beta Example NV</cbc:RegistrationName>\n   </cac:PartyLegalEntity>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:PayeeParty>\n  <cac:PartyIdentification>\n   <cbc:ID>PAYEE-1</cbc:ID>\n  </cac:PartyIdentification>\n  <cac:PartyName>\n   <cbc:Name>Payee Example BV</cbc:Name>\n  </cac:PartyName>\n  <cac:PartyLegalEntity>\n   <cbc:CompanyID>BE0987654321</cbc:CompanyID>\n  </cac:PartyLegalEntity>\n </cac:PayeeParty>\n <cac:Delivery>\n  <cbc:ActualDeliveryDate>2026-01-16</cbc:ActualDeliveryDate>\n  <cac:DeliveryLocation>\n   <cac:Address>\n    <cbc:CityName>Deliveryville</cbc:CityName>\n   </cac:Address>\n  </cac:DeliveryLocation>\n  <cac:DeliveryParty>\n   <cac:PartyName>\n    <cbc:Name>Receiving Dock</cbc:Name>\n   </cac:PartyName>\n  </cac:DeliveryParty>\n </cac:Delivery>\n <cac:PaymentMeans>\n  <cbc:PaymentMeansCode listID=\"UN/ECE 4461\" listName=\"Payment Means\" listURI=\"http://docs.oasis-open.org/ubl/os-UBL-2.0-update/cl/gc/default/PaymentMeansCode-2.0.gc\">30</cbc:PaymentMeansCode>\n  <cbc:PaymentDueDate>2026-02-14</cbc:PaymentDueDate>\n  <cac:PayeeFinancialAccount>\n   <cbc:ID>BE00000000000000</cbc:ID>\n   <cbc:Name>Example Account</cbc:Name>\n  </cac:PayeeFinancialAccount>\n </cac:PaymentMeans>\n <cac:PaymentMeans>\n  <cbc:PaymentMeansCode listID=\"UN/ECE 4461\" listName=\"Payment Means\" listURI=\"http://docs.oasis-open.org/ubl/os-UBL-2.0-update/cl/gc/default/PaymentMeansCode-2.0.gc\">49</cbc:PaymentMeansCode>\n  <cbc:PaymentID>MANDATE-1</cbc:PaymentID>\n  <cac:PaymentMandate>\n   <cbc:ID>MANDATE-1</cbc:ID>\n   <cac:PayeeFinancialAccount>\n    <cbc:ID>BE11111111111111</cbc:ID>\n   </cac:PayeeFinancialAccount>\n  </cac:PaymentMandate>\n </cac:PaymentMeans>\n <cac:PaymentTerms>\n  <cbc:Note>Pay within 30 days</cbc:Note>\n  <cbc:Amount currencyID=\"EUR\">121.00</cbc:Amount>\n  <cac:SettlementPeriod>\n   <cbc:StartDate>2026-01-01</cbc:StartDate>\n   <cbc:EndDate>2026-01-31</cbc:EndDate>\n   <cbc:DurationMeasure unitCode=\"DAY\">30</cbc:DurationMeasure>\n  </cac:SettlementPeriod>\n </cac:PaymentTerms>\n <cac:AllowanceCharge>\n  <cbc:ChargeIndicator>false</cbc:ChargeIndicator>\n  <cbc:AllowanceChargeReason>Discount</cbc:AllowanceChargeReason>\n  <cbc:Amount currencyID=\"EUR\">10.00</cbc:Amount>\n  <cac:TaxCategory>\n   <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">S</cbc:ID>\n   <cbc:Percent>21.00</cbc:Percent>\n   <cac:TaxScheme>\n    <cbc:ID>VAT</cbc:ID>\n   </cac:TaxScheme>\n  </cac:TaxCategory>\n </cac:AllowanceCharge>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n   <cbc:Percent>21</cbc:Percent>\n   <cac:TaxCategory>\n    <cbc:ID>S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n </cac:TaxTotal>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:OrderLineReference>\n   <cbc:LineID>1</cbc:LineID>\n  </cac:OrderLineReference>\n  <cac:AllowanceCharge>\n   <cbc:ChargeIndicator>false</cbc:ChargeIndicator>\n   <cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>\n   <cac:TaxCategory>\n    <cbc:ID>S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:AllowanceCharge>\n  <cac:TaxTotal>\n   <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n   <cac:TaxSubtotal>\n    <cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount>\n    <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n    <cac:TaxCategory>\n     <cbc:ID>S</cbc:ID>\n     <cbc:Percent>21.00</cbc:Percent>\n     <cac:TaxScheme>\n      <cbc:ID>VAT</cbc:ID>\n     </cac:TaxScheme>\n    </cac:TaxCategory>\n   </cac:TaxSubtotal>\n  </cac:TaxTotal>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n   <cac:ClassifiedTaxCategory>\n    <cbc:ID>S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:ClassifiedTaxCategory>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-invoice-references-in-schema-order",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "contract_document_reference": {
+                        "id": "CONTRACT-1"
+                    },
+                    "despatch_document_reference": {
+                        "id": "DESPATCH-1"
+                    },
+                    "receipt_document_reference": {
+                        "id": "RECEIPT-1"
+                    },
+                    "originator_document_reference": {
+                        "id": "ORIGIN-1"
+                    },
+                    "additional_document_references": [
+                        {
+                            "id": "DOC-1"
+                        }
+                    ],
+                    "project_reference": {
+                        "id": "PROJECT-1"
+                    },
+                    "allowance_charges": [
+                        {
+                            "charge_indicator": false,
+                            "amount": 10,
+                            "tax_category": {
+                                "id": "S",
+                                "percent": 21,
+                                "tax_scheme": {
+                                    "id": "VAT"
+                                }
+                            }
+                        }
+                    ],
+                    "delivery": {
+                        "actual_delivery_date": "2026-01-16"
+                    },
+                    "payment_terms": {
+                        "note": "Net 30"
+                    },
+                    "tax_total": {
+                        "tax_amount": 21,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 21,
+                                "tax_category": {
+                                    "id": "S",
+                                    "percent": 21,
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    },
+                                    "id_attributes": []
+                                }
+                            }
+                        ]
+                    }
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:ContractDocumentReference>\n  <cbc:ID>CONTRACT-1</cbc:ID>\n </cac:ContractDocumentReference>\n <cac:DespatchDocumentReference>\n  <cbc:ID>DESPATCH-1</cbc:ID>\n </cac:DespatchDocumentReference>\n <cac:ReceiptDocumentReference>\n  <cbc:ID>RECEIPT-1</cbc:ID>\n </cac:ReceiptDocumentReference>\n <cac:AdditionalDocumentReference>\n  <cbc:ID>DOC-1</cbc:ID>\n </cac:AdditionalDocumentReference>\n <cac:OriginatorDocumentReference>\n  <cbc:ID>ORIGIN-1</cbc:ID>\n </cac:OriginatorDocumentReference>\n <cac:ProjectReference>\n  <cbc:ID>PROJECT-1</cbc:ID>\n </cac:ProjectReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:Delivery>\n  <cbc:ActualDeliveryDate>2026-01-16</cbc:ActualDeliveryDate>\n </cac:Delivery>\n <cac:PaymentTerms>\n  <cbc:Note>Net 30</cbc:Note>\n </cac:PaymentTerms>\n <cac:AllowanceCharge>\n  <cbc:ChargeIndicator>false</cbc:ChargeIndicator>\n  <cbc:Amount currencyID=\"EUR\">10.00</cbc:Amount>\n  <cac:TaxCategory>\n   <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">S</cbc:ID>\n   <cbc:Percent>21.00</cbc:Percent>\n   <cac:TaxScheme>\n    <cbc:ID>VAT</cbc:ID>\n   </cac:TaxScheme>\n  </cac:TaxCategory>\n </cac:AllowanceCharge>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n   <cac:TaxCategory>\n    <cbc:ID>S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n </cac:TaxTotal>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-credit-note-tax-point-date-and-type-code",
+            "ability": "generator.credit_note",
+            "op": "write.credit_note",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 381,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "tax_point_date": "2026-01-31",
+                    "note": "Credited",
+                    "due_date": "2026-02-14",
+                    "credit_note_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            },
+                            "credited_quantity": 2
+                        }
+                    ],
+                    "project_reference": {
+                        "id": "PROJECT-1"
+                    },
+                    "allowance_charges": [
+                        {
+                            "charge_indicator": false,
+                            "amount": 10,
+                            "tax_category": {
+                                "id": "S",
+                                "percent": 21,
+                                "tax_scheme": {
+                                    "id": "VAT"
+                                }
+                            }
+                        }
+                    ],
+                    "tax_total": {
+                        "tax_amount": 21,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 21,
+                                "tax_category": {
+                                    "id": "S",
+                                    "percent": 21,
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    },
+                                    "id_attributes": []
+                                }
+                            }
+                        ]
+                    }
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<CreditNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>\n <cbc:Note>Credited</cbc:Note>\n <cbc:TaxPointDate>2026-01-31</cbc:TaxPointDate>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:ProjectReference>\n  <cbc:ID>PROJECT-1</cbc:ID>\n </cac:ProjectReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:AllowanceCharge>\n  <cbc:ChargeIndicator>false</cbc:ChargeIndicator>\n  <cbc:Amount currencyID=\"EUR\">10.00</cbc:Amount>\n  <cac:TaxCategory>\n   <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">S</cbc:ID>\n   <cbc:Percent>21.00</cbc:Percent>\n   <cac:TaxScheme>\n    <cbc:ID>VAT</cbc:ID>\n   </cac:TaxScheme>\n  </cac:TaxCategory>\n </cac:AllowanceCharge>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n   <cac:TaxCategory>\n    <cbc:ID>S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n </cac:TaxTotal>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:CreditNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:CreditedQuantity unitCode=\"H87\">2</cbc:CreditedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:CreditNoteLine>\n</CreditNote>\n"
+            }
+        },
+        {
+            "id": "write-debit-note-references-and-buyer-reference",
+            "ability": "generator.debit_note",
+            "op": "write.debit_note",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "buyer_reference": "BUYER-REF-7",
+                    "tax_point_date": "2026-01-31",
+                    "contract_document_reference": {
+                        "id": "CONTRACT-1"
+                    },
+                    "despatch_document_reference": {
+                        "id": "DESPATCH-1"
+                    },
+                    "receipt_document_reference": {
+                        "id": "RECEIPT-1"
+                    },
+                    "originator_document_reference": {
+                        "id": "ORIGIN-1"
+                    },
+                    "additional_document_references": [
+                        {
+                            "id": "DOC-1"
+                        }
+                    ],
+                    "project_reference": {
+                        "id": "PROJECT-1"
+                    },
+                    "allowance_charges": [
+                        {
+                            "charge_indicator": true,
+                            "amount": 10,
+                            "tax_category": {
+                                "id": "S",
+                                "percent": 21,
+                                "tax_scheme": {
+                                    "id": "VAT"
+                                }
+                            }
+                        }
+                    ],
+                    "delivery": {
+                        "actual_delivery_date": "2026-01-16"
+                    },
+                    "payment_terms": {
+                        "note": "Net 30"
+                    },
+                    "debit_note_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            },
+                            "debited_quantity": 2
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<DebitNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:DebitNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:TaxPointDate>2026-01-31</cbc:TaxPointDate>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cbc:BuyerReference>BUYER-REF-7</cbc:BuyerReference>\n <cac:ContractDocumentReference>\n  <cbc:ID>CONTRACT-1</cbc:ID>\n </cac:ContractDocumentReference>\n <cac:DespatchDocumentReference>\n  <cbc:ID>DESPATCH-1</cbc:ID>\n </cac:DespatchDocumentReference>\n <cac:ReceiptDocumentReference>\n  <cbc:ID>RECEIPT-1</cbc:ID>\n </cac:ReceiptDocumentReference>\n <cac:AdditionalDocumentReference>\n  <cbc:ID>DOC-1</cbc:ID>\n </cac:AdditionalDocumentReference>\n <cac:OriginatorDocumentReference>\n  <cbc:ID>ORIGIN-1</cbc:ID>\n </cac:OriginatorDocumentReference>\n <cac:ProjectReference>\n  <cbc:ID>PROJECT-1</cbc:ID>\n </cac:ProjectReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:Delivery>\n  <cbc:ActualDeliveryDate>2026-01-16</cbc:ActualDeliveryDate>\n </cac:Delivery>\n <cac:PaymentTerms>\n  <cbc:Note>Net 30</cbc:Note>\n </cac:PaymentTerms>\n <cac:AllowanceCharge>\n  <cbc:ChargeIndicator>true</cbc:ChargeIndicator>\n  <cbc:Amount currencyID=\"EUR\">10.00</cbc:Amount>\n  <cac:TaxCategory>\n   <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">S</cbc:ID>\n   <cbc:Percent>21.00</cbc:Percent>\n   <cac:TaxScheme>\n    <cbc:ID>VAT</cbc:ID>\n   </cac:TaxScheme>\n  </cac:TaxCategory>\n </cac:AllowanceCharge>\n <cac:RequestedMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:RequestedMonetaryTotal>\n <cac:DebitNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:DebitedQuantity unitCode=\"H87\">2</cbc:DebitedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:DebitNoteLine>\n</DebitNote>\n"
+            }
+        },
+        {
+            "id": "write-credit-note-line-tax-total-and-allowance",
+            "ability": "generator.credit_note",
+            "op": "write.credit_note",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 381,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "credit_note_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            },
+                            "credited_quantity": 2,
+                            "allowance_charges": [
+                                {
+                                    "charge_indicator": false,
+                                    "amount": 5,
+                                    "tax_category": {
+                                        "id": "S",
+                                        "percent": 21,
+                                        "tax_scheme": {
+                                            "id": "VAT"
+                                        },
+                                        "id_attributes": []
+                                    }
+                                }
+                            ],
+                            "tax_total": {
+                                "tax_amount": 21,
+                                "tax_sub_totals": [
+                                    {
+                                        "taxable_amount": 100,
+                                        "tax_amount": 21,
+                                        "tax_category": {
+                                            "id": "S",
+                                            "percent": 21,
+                                            "tax_scheme": {
+                                                "id": "VAT"
+                                            },
+                                            "id_attributes": []
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<CreditNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:CreditNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:CreditedQuantity unitCode=\"H87\">2</cbc:CreditedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:AllowanceCharge>\n   <cbc:ChargeIndicator>false</cbc:ChargeIndicator>\n   <cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>\n   <cac:TaxCategory>\n    <cbc:ID>S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:AllowanceCharge>\n  <cac:TaxTotal>\n   <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n   <cac:TaxSubtotal>\n    <cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount>\n    <cbc:TaxAmount currencyID=\"EUR\">21.00</cbc:TaxAmount>\n    <cac:TaxCategory>\n     <cbc:ID>S</cbc:ID>\n     <cbc:Percent>21.00</cbc:Percent>\n     <cac:TaxScheme>\n      <cbc:ID>VAT</cbc:ID>\n     </cac:TaxScheme>\n    </cac:TaxCategory>\n   </cac:TaxSubtotal>\n  </cac:TaxTotal>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:CreditNoteLine>\n</CreditNote>\n"
+            }
+        },
+        {
+            "id": "write-debit-note-line-with-order-line-reference",
+            "ability": "generator.debit_note",
+            "op": "write.debit_note",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "debit_note_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            },
+                            "debited_quantity": 2,
+                            "order_line_reference": {
+                                "line_id": "OL-1"
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<DebitNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:DebitNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:RequestedMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:RequestedMonetaryTotal>\n <cac:DebitNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:DebitedQuantity unitCode=\"H87\">2</cbc:DebitedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:OrderLineReference>\n   <cbc:LineID>OL-1</cbc:LineID>\n  </cac:OrderLineReference>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:DebitNoteLine>\n</DebitNote>\n"
+            }
+        },
+        {
+            "id": "write-debit-note-line-with-period",
+            "ability": "generator.debit_note",
+            "op": "write.debit_note",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "debit_note_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            },
+                            "debited_quantity": 2,
+                            "invoice_period": {
+                                "start_date": "2026-01-01",
+                                "end_date": "2026-01-31"
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<DebitNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:DebitNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:RequestedMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:RequestedMonetaryTotal>\n <cac:DebitNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:DebitedQuantity unitCode=\"H87\">2</cbc:DebitedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:InvoicePeriod>\n   <cbc:StartDate>2026-01-01</cbc:StartDate>\n   <cbc:EndDate>2026-01-31</cbc:EndDate>\n  </cac:InvoicePeriod>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:DebitNoteLine>\n</DebitNote>\n"
+            }
+        },
+        {
+            "id": "write-item-identifications-and-properties",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "description": "Advisory hours on site",
+                                "name": "Advisory hours",
+                                "buyers_item_identification": "BUYER-ITEM-1",
+                                "sellers_item_identification": "SELLER-ITEM-1",
+                                "standard_item_identification": "ITEM-CODE-0001",
+                                "standard_item_identification_attributes": {
+                                    "schemeID": "SYN"
+                                },
+                                "origin_country": {
+                                    "identification_code": "BE",
+                                    "name": "Belgium"
+                                },
+                                "commodity_classification": {
+                                    "item_classification_code": "85",
+                                    "item_classification_list_id": "SYN",
+                                    "item_classification_list_version_id": "1"
+                                },
+                                "classified_tax_category": {
+                                    "id": "S",
+                                    "percent": 21,
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    },
+                                    "id_attributes": []
+                                },
+                                "additional_item_properties": [
+                                    {
+                                        "name": "Width",
+                                        "value": "10"
+                                    },
+                                    {
+                                        "name": "Height",
+                                        "value": "20"
+                                    }
+                                ]
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Description>Advisory hours on site</cbc:Description>\n   <cbc:Name>Advisory hours</cbc:Name>\n   <cac:BuyersItemIdentification>\n    <cbc:ID>BUYER-ITEM-1</cbc:ID>\n   </cac:BuyersItemIdentification>\n   <cac:SellersItemIdentification>\n    <cbc:ID>SELLER-ITEM-1</cbc:ID>\n   </cac:SellersItemIdentification>\n   <cac:StandardItemIdentification>\n    <cbc:ID schemeID=\"SYN\">ITEM-CODE-0001</cbc:ID>\n   </cac:StandardItemIdentification>\n   <cac:OriginCountry>\n    <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n   </cac:OriginCountry>\n   <cac:CommodityClassification>\n    <cbc:ItemClassificationCode listID=\"SYN\" listVersionID=\"1\">85</cbc:ItemClassificationCode>\n   </cac:CommodityClassification>\n   <cac:ClassifiedTaxCategory>\n    <cbc:ID>S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:ClassifiedTaxCategory>\n   <cac:AdditionalItemProperty>\n    <cbc:Name>Width</cbc:Name>\n    <cbc:Value>10</cbc:Value>\n   </cac:AdditionalItemProperty>\n   <cac:AdditionalItemProperty>\n    <cbc:Name>Height</cbc:Name>\n    <cbc:Value>20</cbc:Value>\n   </cac:AdditionalItemProperty>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-party-details",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "endpoint_id": "billing@supplier.example.test",
+                            "endpoint_id_scheme_id": "EM",
+                            "party_identification_id": "BE0123456789",
+                            "party_identification_scheme_id": "0208",
+                            "party_identification_scheme_name": "Enterprise",
+                            "name": "Acme Example BV",
+                            "postal_address": {
+                                "street_name": "Example Street 1",
+                                "additional_street_name": "Building 4",
+                                "building_number": "1",
+                                "city_name": "Exampleville",
+                                "postal_zone": "9999",
+                                "country_subentity": "Example province",
+                                "country": {
+                                    "identification_code": "BE"
+                                }
+                            },
+                            "physical_location": {
+                                "street_name": "Warehouse street 7",
+                                "city_name": "Exampleville",
+                                "country": {
+                                    "identification_code": "BE"
+                                }
+                            },
+                            "party_tax_scheme": {
+                                "company_id": "BE0123456789",
+                                "tax_scheme": {
+                                    "id": "VAT"
+                                }
+                            },
+                            "legal_entity": {
+                                "registration_name": "Acme Example BV",
+                                "company_id": "BE0123456789"
+                            }
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cbc:EndpointID schemeID=\"EM\">billing@supplier.example.test</cbc:EndpointID>\n   <cac:PartyIdentification>\n    <cbc:ID schemeID=\"0208\" schemeName=\"Enterprise\">BE0123456789</cbc:ID>\n   </cac:PartyIdentification>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n   <cac:PostalAddress>\n    <cbc:StreetName>Example Street 1</cbc:StreetName>\n    <cbc:AdditionalStreetName>Building 4</cbc:AdditionalStreetName>\n    <cbc:BuildingNumber>1</cbc:BuildingNumber>\n    <cbc:CityName>Exampleville</cbc:CityName>\n    <cbc:PostalZone>9999</cbc:PostalZone>\n    <cbc:CountrySubentity>Example province</cbc:CountrySubentity>\n    <cac:Country>\n     <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n    </cac:Country>\n   </cac:PostalAddress>\n   <cac:PhysicalLocation>\n    <cac:Address>\n     <cbc:StreetName>Warehouse street 7</cbc:StreetName>\n     <cbc:CityName>Exampleville</cbc:CityName>\n     <cac:Country>\n      <cbc:IdentificationCode>BE</cbc:IdentificationCode>\n     </cac:Country>\n    </cac:Address>\n   </cac:PhysicalLocation>\n   <cac:PartyTaxScheme>\n    <cbc:CompanyID>BE0123456789</cbc:CompanyID>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:PartyTaxScheme>\n   <cac:PartyLegalEntity>\n    <cbc:RegistrationName>Acme Example BV</cbc:RegistrationName>\n    <cbc:CompanyID>BE0123456789</cbc:CompanyID>\n   </cac:PartyLegalEntity>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-payment-means-details",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "payment_means": [
+                        {
+                            "payment_means_code": "30",
+                            "payment_means_code_attributes": {
+                                "name": "Credit transfer"
+                            },
+                            "payment_due_date": "2026-02-14",
+                            "instruction_id": "INSTR-1",
+                            "instruction_note": "Pay on time",
+                            "payment_id": "PAY-1",
+                            "payee_financial_account": {
+                                "id": "BE00000000000000",
+                                "name": "Example Account",
+                                "financial_institution_branch": {
+                                    "id": "BRANCH-1"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:PaymentMeans>\n  <cbc:PaymentMeansCode name=\"Credit transfer\">30</cbc:PaymentMeansCode>\n  <cbc:PaymentDueDate>2026-02-14</cbc:PaymentDueDate>\n  <cbc:InstructionID>INSTR-1</cbc:InstructionID>\n  <cbc:InstructionNote>Pay on time</cbc:InstructionNote>\n  <cbc:PaymentID>PAY-1</cbc:PaymentID>\n  <cac:PayeeFinancialAccount>\n   <cbc:ID>BE00000000000000</cbc:ID>\n   <cbc:Name>Example Account</cbc:Name>\n   <cac:FinancialInstitutionBranch>\n    <cbc:ID>BRANCH-1</cbc:ID>\n   </cac:FinancialInstitutionBranch>\n  </cac:PayeeFinancialAccount>\n </cac:PaymentMeans>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-attachment-external-reference",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "additional_document_references": [
+                        {
+                            "id": "DOC-1",
+                            "document_type_code": "1301",
+                            "document_type": "Terms",
+                            "document_description": "The terms of the sale",
+                            "attachment": {
+                                "external_reference": "https://documents.example.test/terms"
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AdditionalDocumentReference>\n  <cbc:ID>DOC-1</cbc:ID>\n  <cbc:DocumentTypeCode>1301</cbc:DocumentTypeCode>\n  <cbc:DocumentType>Terms</cbc:DocumentType>\n  <cbc:DocumentDescription>The terms of the sale</cbc:DocumentDescription>\n  <cac:Attachment>\n   <cac:ExternalReference>\n    <cbc:URI>https://documents.example.test/terms</cbc:URI>\n   </cac:ExternalReference>\n  </cac:Attachment>\n </cac:AdditionalDocumentReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-delivery-location-line-without-text",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "delivery": {
+                        "delivery_location": {
+                            "address_lines": [
+                                []
+                            ]
+                        }
+                    }
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:Delivery>\n  <cac:DeliveryLocation>\n   <cac:Address>\n    <cac:AddressLine/>\n   </cac:Address>\n  </cac:DeliveryLocation>\n </cac:Delivery>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-address-line-with-empty-text",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV",
+                            "postal_address": {
+                                "address_lines": [
+                                    {
+                                        "line": ""
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n   <cac:PostalAddress>\n    <cac:AddressLine>\n     <cbc:Line></cbc:Line>\n    </cac:AddressLine>\n   </cac:PostalAddress>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-attribute-not-in-schema",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours",
+                                "standard_item_identification": "ITEM-CODE-0001",
+                                "standard_item_identification_attributes": {
+                                    "schemeID": "SYN",
+                                    "listID": "SYN-LIST"
+                                }
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n   <cac:StandardItemIdentification>\n    <cbc:ID schemeID=\"SYN\" listID=\"SYN-LIST\">ITEM-CODE-0001</cbc:ID>\n   </cac:StandardItemIdentification>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-company-legal-form-language",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV",
+                            "legal_entity": {
+                                "registration_name": "Acme Example BV",
+                                "company_legal_form": "BV",
+                                "company_legal_form_attributes": {
+                                    "languageID": "en"
+                                }
+                            }
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n   <cac:PartyLegalEntity>\n    <cbc:RegistrationName>Acme Example BV</cbc:RegistrationName>\n    <cbc:CompanyLegalForm languageID=\"en\">BV</cbc:CompanyLegalForm>\n   </cac:PartyLegalEntity>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-invoice-without-lines",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": []
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-credit-note-without-lines",
+            "ability": "generator.credit_note",
+            "op": "write.credit_note",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 381,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "credit_note_lines": []
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<CreditNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n</CreditNote>\n"
+            }
+        },
+        {
+            "id": "write-debit-note-without-lines",
+            "ability": "generator.debit_note",
+            "op": "write.debit_note",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "debit_note_lines": []
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<DebitNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:DebitNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:RequestedMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:RequestedMonetaryTotal>\n</DebitNote>\n"
+            }
+        },
+        {
+            "id": "write-payment-terms-amount-usd",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "USD",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "payment_terms": {
+                        "amount": 50
+                    }
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:PaymentTerms>\n  <cbc:Amount currencyID=\"EUR\">50.00</cbc:Amount>\n </cac:PaymentTerms>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"USD\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"USD\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"USD\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"USD\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"USD\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"USD\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-classified-tax-exemption-code-only",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours",
+                                "classified_tax_category": {
+                                    "id": "AE",
+                                    "percent": 0,
+                                    "tax_exemption_reason_code": "VATEX-EU-AE",
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    }
+                                }
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n   <cac:ClassifiedTaxCategory>\n    <cbc:ID>AE</cbc:ID>\n    <cbc:Percent>0.00</cbc:Percent>\n    <cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode>\n    <cbc:TaxExemptionReason/>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:ClassifiedTaxCategory>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-classified-tax-exemption-reason-only",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours",
+                                "classified_tax_category": {
+                                    "id": "AE",
+                                    "percent": 0,
+                                    "tax_exemption_reason": "Reverse charge",
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    }
+                                }
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n   <cac:ClassifiedTaxCategory>\n    <cbc:ID>AE</cbc:ID>\n    <cbc:Percent>0.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:ClassifiedTaxCategory>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-settlement-period-of-four-months",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "payment_terms": {
+                        "note": "Net 30",
+                        "settlement_period": {
+                            "start_date": "2026-02-28",
+                            "end_date": "2026-07-01"
+                        }
+                    }
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:PaymentTerms>\n  <cbc:Note>Net 30</cbc:Note>\n  <cac:SettlementPeriod>\n   <cbc:StartDate>2026-02-28</cbc:StartDate>\n   <cbc:EndDate>2026-07-01</cbc:EndDate>\n   <cbc:DurationMeasure unitCode=\"DAY\">1</cbc:DurationMeasure>\n  </cac:SettlementPeriod>\n </cac:PaymentTerms>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-payment-mandate-account",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "payment_means": [
+                        {
+                            "payment_means_code": "49",
+                            "payment_mandate": {
+                                "id": "MANDATE-1",
+                                "payee_financial_account": {
+                                    "id": "BE11111111111111"
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:PaymentMeans>\n  <cbc:PaymentMeansCode listID=\"UN/ECE 4461\" listName=\"Payment Means\" listURI=\"http://docs.oasis-open.org/ubl/os-UBL-2.0-update/cl/gc/default/PaymentMeansCode-2.0.gc\">49</cbc:PaymentMeansCode>\n  <cac:PaymentMandate>\n   <cbc:ID>MANDATE-1</cbc:ID>\n   <cac:PayeeFinancialAccount>\n    <cbc:ID>BE11111111111111</cbc:ID>\n   </cac:PayeeFinancialAccount>\n  </cac:PaymentMandate>\n </cac:PaymentMeans>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-buyer-reference-empty",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "buyer_reference": ""
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-buyer-reference-zero",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "buyer_reference": "0"
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cbc:BuyerReference>0</cbc:BuyerReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-attribute-above-ascii",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV",
+                            "endpoint_id": "BE0123456789",
+                            "endpoint_id_scheme_id": "café"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cbc:EndpointID schemeID=\"caf&#xE9;\">BE0123456789</cbc:EndpointID>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-character-xml-forbids",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "note": "Line\u000bbreak"
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:Note>Line\u000bbreak</cbc:Note>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-attachment-invalid-base64",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "additional_document_references": [
+                        {
+                            "id": "DOC-1",
+                            "attachment": {
+                                "base64_content": "SGVsbG8",
+                                "file_name": "hello.txt",
+                                "mime_type": "text/plain"
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AdditionalDocumentReference>\n  <cbc:ID>DOC-1</cbc:ID>\n  <cac:Attachment>\n   <cbc:EmbeddedDocumentBinaryObject mimeCode=\"text/plain\" filename=\"hello.txt\">SGVsbG8</cbc:EmbeddedDocumentBinaryObject>\n  </cac:Attachment>\n </cac:AdditionalDocumentReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-address-line-without-text",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV",
+                            "postal_address": {
+                                "address_lines": [
+                                    []
+                                ]
+                            }
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n   <cac:PostalAddress>\n    <cac:AddressLine/>\n   </cac:PostalAddress>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-contract-reference-without-id",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "contract_document_reference": {
+                        "id": null
+                    }
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:ContractDocumentReference/>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-order-reference-without-id",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "order_reference": {
+                        "sales_order_id": "SO-1"
+                    }
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:OrderReference>\n  <cbc:SalesOrderID>SO-1</cbc:SalesOrderID>\n </cac:OrderReference>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-party-tax-scheme-without-scheme",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV",
+                            "party_tax_scheme": {
+                                "company_id": "BE0123456789"
+                            }
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n   <cac:PartyTaxScheme>\n    <cbc:CompanyID>BE0123456789</cbc:CompanyID>\n   </cac:PartyTaxScheme>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-tax-category-without-scheme",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "allowance_charges": [
+                        {
+                            "charge_indicator": false,
+                            "amount": 10,
+                            "tax_category": {
+                                "id": "S"
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:AllowanceCharge>\n  <cbc:ChargeIndicator>false</cbc:ChargeIndicator>\n  <cbc:Amount currencyID=\"EUR\">10.00</cbc:Amount>\n  <cac:TaxCategory>\n   <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">S</cbc:ID>\n   <cac:TaxScheme/>\n  </cac:TaxCategory>\n </cac:AllowanceCharge>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-additional-item-property-without-name",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours",
+                                "additional_item_properties": [
+                                    {
+                                        "value": "Red"
+                                    }
+                                ]
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"H87\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n   <cac:AdditionalItemProperty>\n    <cbc:Value>Red</cbc:Value>\n   </cac:AdditionalItemProperty>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-invoice-line-without-item",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 380,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"C62\">2</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">0.00</cbc:LineExtensionAmount>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
+        },
+        {
+            "id": "write-credit-note-other-type-code",
+            "ability": "generator.credit_note",
+            "op": "write.credit_note",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV-2026-0001",
+                    "issue_date": "2026-01-15",
+                    "invoice_type_code": 384,
+                    "document_currency_code": "EUR",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "name": "Acme Example BV"
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "name": "Beta Example NV"
+                        }
+                    },
+                    "legal_monetary_total": {
+                        "line_extension_amount": 100,
+                        "tax_exclusive_amount": 100,
+                        "tax_inclusive_amount": 121,
+                        "payable_amount": 121
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ],
+                    "credit_note_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 2,
+                            "unit_code": "H87",
+                            "line_extension_amount": 100,
+                            "item": {
+                                "name": "Advisory hours"
+                            },
+                            "price": {
+                                "price_amount": 50
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<CreditNote xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV-2026-0001</cbc:ID>\n <cbc:IssueDate>2026-01-15</cbc:IssueDate>\n <cbc:CreditNoteTypeCode>384</cbc:CreditNoteTypeCode>\n <cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Acme Example BV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cac:PartyName>\n    <cbc:Name>Beta Example NV</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">100.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">121.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">121.00</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:CreditNoteLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:CreditedQuantity unitCode=\"H87\">2</cbc:CreditedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">100.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Advisory hours</cbc:Name>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">50</cbc:PriceAmount>\n  </cac:Price>\n </cac:CreditNoteLine>\n</CreditNote>\n"
+            }
+        },
+        {
+            "id": "write-xml-escaping-with-tax-schemes",
+            "ability": "generator.invoice",
+            "op": "write.invoice",
+            "input": {
+                "currency_id": "EUR",
+                "document": {
+                    "id": "INV & <2026> \"001\" 'A'",
+                    "issue_date": "2026-03-10",
+                    "note": "Line1\r\nLine2\t<tag attr=\"val\">& 'ok' café",
+                    "document_currency_code": "GBP",
+                    "accounting_supplier_party": {
+                        "party": {
+                            "endpoint_id": "0000000000",
+                            "endpoint_id_scheme_id": "7",
+                            "name": "A & B <Ltd> \"Quoted\""
+                        }
+                    },
+                    "accounting_customer_party": {
+                        "party": {
+                            "endpoint_id": "billing@buyer.example.test",
+                            "endpoint_id_scheme_id": "EM",
+                            "name": "C & D 'Partner'"
+                        }
+                    },
+                    "payment_terms": {
+                        "note": "Discount test",
+                        "amount": 5,
+                        "settlement_period": {
+                            "start_date": "2026-01-10",
+                            "end_date": "2026-02-15"
+                        }
+                    },
+                    "tax_total": {
+                        "tax_amount": 0,
+                        "tax_sub_totals": [
+                            {
+                                "taxable_amount": 100,
+                                "tax_amount": 0,
+                                "tax_category": {
+                                    "percent": 0,
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    }
+                                }
+                            },
+                            {
+                                "taxable_amount": 50,
+                                "tax_amount": 10.5,
+                                "tax_category": {
+                                    "percent": 21,
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "legal_monetary_total": {
+                        "payable_amount": 160.5
+                    },
+                    "invoice_lines": [
+                        {
+                            "id": "1",
+                            "invoiced_quantity": 1.25,
+                            "line_extension_amount": 150,
+                            "item": {
+                                "name": "Widget <A&B>",
+                                "commodity_classification": [],
+                                "classified_tax_category": {
+                                    "percent": 0,
+                                    "tax_exemption_reason_code": "VATEX-EU-O",
+                                    "tax_scheme": {
+                                        "id": "VAT"
+                                    }
+                                }
+                            },
+                            "price": {
+                                "price_amount": 120
+                            }
+                        }
+                    ]
+                }
+            },
+            "expected": {
+                "status": "ok",
+                "xml": "<?xml version=\"1.0\"?>\n<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\" xmlns:cbc=\"urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2\" xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2\">\n <cbc:UBLVersionID>2.1</cbc:UBLVersionID>\n <cbc:CustomizationID>1.0</cbc:CustomizationID>\n <cbc:ID>INV &amp; &lt;2026&gt; &quot;001&quot; 'A'</cbc:ID>\n <cbc:IssueDate>2026-03-10</cbc:IssueDate>\n <cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>\n <cbc:Note>Line1&#13;\nLine2\t&lt;tag attr=&quot;val&quot;&gt;&amp; 'ok' café</cbc:Note>\n <cbc:DocumentCurrencyCode>GBP</cbc:DocumentCurrencyCode>\n <cac:AccountingSupplierParty>\n  <cac:Party>\n   <cbc:EndpointID schemeID=\"0007\">0000000000</cbc:EndpointID>\n   <cac:PartyName>\n    <cbc:Name>A &amp; B &lt;Ltd&gt; &quot;Quoted&quot;</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingSupplierParty>\n <cac:AccountingCustomerParty>\n  <cac:Party>\n   <cbc:EndpointID schemeID=\"EM\">billing@buyer.example.test</cbc:EndpointID>\n   <cac:PartyName>\n    <cbc:Name>C &amp; D 'Partner'</cbc:Name>\n   </cac:PartyName>\n  </cac:Party>\n </cac:AccountingCustomerParty>\n <cac:PaymentTerms>\n  <cbc:Note>Discount test</cbc:Note>\n  <cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>\n  <cac:SettlementPeriod>\n   <cbc:StartDate>2026-01-10</cbc:StartDate>\n   <cbc:EndDate>2026-02-15</cbc:EndDate>\n   <cbc:DurationMeasure unitCode=\"DAY\">5</cbc:DurationMeasure>\n  </cac:SettlementPeriod>\n </cac:PaymentTerms>\n <cac:TaxTotal>\n  <cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"EUR\">100.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"EUR\">0.00</cbc:TaxAmount>\n   <cac:TaxCategory>\n    <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">Z</cbc:ID>\n    <cbc:Percent>0.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n  <cac:TaxSubtotal>\n   <cbc:TaxableAmount currencyID=\"EUR\">50.00</cbc:TaxableAmount>\n   <cbc:TaxAmount currencyID=\"EUR\">10.50</cbc:TaxAmount>\n   <cac:TaxCategory>\n    <cbc:ID schemeID=\"UNCL5305\" schemeName=\"Duty or tax or fee category\">S</cbc:ID>\n    <cbc:Percent>21.00</cbc:Percent>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:TaxCategory>\n  </cac:TaxSubtotal>\n </cac:TaxTotal>\n <cac:LegalMonetaryTotal>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">0.00</cbc:LineExtensionAmount>\n  <cbc:TaxExclusiveAmount currencyID=\"EUR\">0.00</cbc:TaxExclusiveAmount>\n  <cbc:TaxInclusiveAmount currencyID=\"EUR\">0.00</cbc:TaxInclusiveAmount>\n  <cbc:PayableAmount currencyID=\"EUR\">160.50</cbc:PayableAmount>\n </cac:LegalMonetaryTotal>\n <cac:InvoiceLine>\n  <cbc:ID>1</cbc:ID>\n  <cbc:InvoicedQuantity unitCode=\"C62\">1.25</cbc:InvoicedQuantity>\n  <cbc:LineExtensionAmount currencyID=\"EUR\">150.00</cbc:LineExtensionAmount>\n  <cac:Item>\n   <cbc:Name>Widget &lt;A&amp;B&gt;</cbc:Name>\n   <cac:CommodityClassification>\n    <cbc:ItemClassificationCode listID=\"\"></cbc:ItemClassificationCode>\n   </cac:CommodityClassification>\n   <cac:ClassifiedTaxCategory>\n    <cbc:ID>Z</cbc:ID>\n    <cbc:Percent>0.00</cbc:Percent>\n    <cbc:TaxExemptionReasonCode>VATEX-EU-O</cbc:TaxExemptionReasonCode>\n    <cbc:TaxExemptionReason/>\n    <cac:TaxScheme>\n     <cbc:ID>VAT</cbc:ID>\n    </cac:TaxScheme>\n   </cac:ClassifiedTaxCategory>\n  </cac:Item>\n  <cac:Price>\n   <cbc:PriceAmount currencyID=\"EUR\">120</cbc:PriceAmount>\n  </cac:Price>\n </cac:InvoiceLine>\n</Invoice>\n"
+            }
         }
     ]
 }

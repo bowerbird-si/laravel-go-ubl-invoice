@@ -182,6 +182,188 @@
                 "status": "ok",
                 "value": "2.10"
             }
+        },
+        {
+            "id": "nf-exact-half-away-from-zero",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1.005,
+                "decimals": 2
+            },
+            "expected": {
+                "status": "ok",
+                "value": "1.01"
+            }
+        },
+        {
+            "id": "nf-exact-large-integer",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 12345678901234567,
+                "decimals": 2
+            },
+            "expected": {
+                "status": "ok",
+                "value": "12345678901234567.00"
+            }
+        },
+        {
+            "id": "nf-negative-scale-half",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 15,
+                "decimals": -1
+            },
+            "expected": {
+                "status": "ok",
+                "value": "20"
+            }
+        },
+        {
+            "id": "nf-negative-scale-below-half",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 14,
+                "decimals": -1
+            },
+            "expected": {
+                "status": "ok",
+                "value": "10"
+            }
+        },
+        {
+            "id": "nf-negative-scale-carry",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 950,
+                "decimals": -2
+            },
+            "expected": {
+                "status": "ok",
+                "value": "1000"
+            }
+        },
+        {
+            "id": "nf-negative-scale-to-zero",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 4,
+                "decimals": -1
+            },
+            "expected": {
+                "status": "ok",
+                "value": "0"
+            }
+        },
+        {
+            "id": "nf-negative-scale-groups",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 999999,
+                "decimals": -3
+            },
+            "expected": {
+                "status": "ok",
+                "value": "1000000"
+            }
+        },
+        {
+            "id": "nf-float-double-digits",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1.0e+23,
+                "decimals": 2
+            },
+            "expected": {
+                "status": "ok",
+                "value": "99999999999999991611392.00"
+            }
+        },
+        {
+            "id": "nf-float-seventeen-places",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 0.1,
+                "decimals": 17
+            },
+            "expected": {
+                "status": "ok",
+                "value": "0.10000000000000001"
+            }
+        },
+        {
+            "id": "nf-float-tiny-without-scale",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1.5e-5,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "0.0000"
+            }
+        },
+        {
+            "id": "nf-float-large-without-scale",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 1.0e+23,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "99999999999999991611392.00000"
+            }
+        },
+        {
+            "id": "nf-float-fourteen-digits",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 3.14159265358979,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "3.1415926535898"
+            }
+        },
+        {
+            "id": "nf-float-sum-noise",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 0.30000000000000004,
+                "decimals": null
+            },
+            "expected": {
+                "status": "ok",
+                "value": "0.3"
+            }
+        },
+        {
+            "id": "nf-exact-large-integer-eight-places",
+            "ability": "number_formatter.format",
+            "op": "number_formatter.format",
+            "input": {
+                "number": 12345678901234567,
+                "decimals": 8
+            },
+            "expected": {
+                "status": "ok",
+                "value": "12345678901234567.00000000"
+            }
         }
     ]
 }

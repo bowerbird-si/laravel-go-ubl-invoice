@@ -14,12 +14,16 @@
     "assets": [
         "sample-synthetic.pdf"
     ],
+    "design": [
+        "decimal"
+    ],
     "files": {
         "codelists.json": 8,
-        "number_formatter.json": 13,
-        "read.json": 8,
+        "decimal.json": 77,
+        "number_formatter.json": 27,
+        "read.json": 61,
         "validation.json": 22,
-        "write.json": 9
+        "write.json": 46
     },
-    "total_cases": 60
+    "total_cases": 164
 }
