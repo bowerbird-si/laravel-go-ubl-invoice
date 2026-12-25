@@ -162,6 +162,8 @@ const (
 	reasonMalformedComment       = "a comment with a -- in it, or a <!- that opens none"
 	reasonMalformedDeclaration   = "malformed XML declaration"
 	reasonUnsupportedDeclaration = "only XML 1.0 in UTF-8 is read"
+	reasonAttributeWithoutSpace  = "malformed attribute: no whitespace before an attribute"
+	reasonMalformedInstruction   = "malformed processing instruction: no whitespace after its target"
 	reasonIllFormed              = "ill-formed XML"
 )
 
@@ -197,7 +199,7 @@ func (r *treeReader) read() (*xmlNode, error) {
 		pending = pending[:0]
 		return nil
 	}
-	hold := func(text []byte, offset int64) error {
+	hold := func(text []byte, before, offset int64) error {
 		if !utf8.Valid(text) {
 			return fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonNotUTF8, offset)
 		}
@@ -205,7 +207,9 @@ func (r *treeReader) read() (*xmlNode, error) {
 			return fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonForbiddenChar, offset)
 		}
 		if len(stack) == 0 {
-			if len(bytes.TrimSpace(text)) > 0 {
+			// Outside the root element, whitespace as it is written is allowed, and nothing else: a
+			// reference to a space or an empty CDATA section is markup there.
+			if !onlySpace(r.data[before:offset]) {
 				return r.parseError(reasonOutsideRoot)
 			}
 			return nil
@@ -218,6 +222,7 @@ func (r *treeReader) read() (*xmlNode, error) {
 		return nil
 	}
 	for {
+		before := r.dec.InputOffset()
 		tok, err := r.dec.RawToken()
 		if errors.Is(err, io.EOF) {
 			break
@@ -225,14 +230,13 @@ func (r *treeReader) read() (*xmlNode, error) {
 		if err != nil {
 			return nil, r.decoderError(err, len(stack) > 0)
 		}
+		// What encoding/xml read for the token is between `before` and `offset` in the input.
 		offset := r.dec.InputOffset()
 		if text, isText := tok.(xml.CharData); isText && !r.seenToken && bytes.HasPrefix(text, utf8BOM) {
 			// The byte order mark at the start of the document is no content and no token: the
 			// declaration after it still comes first.
-			if rest := text[len(utf8BOM):]; len(rest) > 0 {
-				if err := hold(rest, offset); err != nil {
-					return nil, err
-				}
+			if err := hold(text[len(utf8BOM):], before+int64(len(utf8BOM)), offset); err != nil {
+				return nil, err
 			}
 			continue
 		}
@@ -241,6 +245,9 @@ func (r *treeReader) read() (*xmlNode, error) {
 		switch t := tok.(type) {
 		case xml.ProcInst:
 			if err := flush(); err != nil {
+				return nil, err
+			}
+			if err := r.checkInstruction(t, before, offset); err != nil {
 				return nil, err
 			}
 			if t.Target == "xml" || strings.EqualFold(t.Target, "xml") {
@@ -274,6 +281,9 @@ func (r *treeReader) read() (*xmlNode, error) {
 			if err != nil {
 				return nil, err
 			}
+			if err := r.checkStartTag(r.data[before:offset], before); err != nil {
+				return nil, err
+			}
 			if len(stack) == 0 {
 				if root != nil {
 					return nil, r.parseError("the document has more than one root element")
@@ -302,7 +312,7 @@ func (r *treeReader) read() (*xmlNode, error) {
 			r.openDeclarations = r.openDeclarations[:len(r.openDeclarations)-1]
 			r.bindings = r.bindings[:len(r.bindings)-declared]
 		case xml.CharData:
-			if err := hold(t, offset); err != nil {
+			if err := hold(t, before, offset); err != nil {
 				return nil, err
 			}
 		}
@@ -362,6 +372,10 @@ func checkDeclaration(inst string, start int) error {
 	if !ok {
 		return malformed
 	}
+	// A next part follows whitespace only.
+	if rest != "" && strings.IndexByte(xmlSpace, rest[0]) < 0 {
+		return malformed
+	}
 	rest = strings.TrimLeft(rest, xmlSpace)
 	if strings.HasPrefix(rest, "encoding") {
 		encoding, ok := part("encoding")
@@ -370,6 +384,9 @@ func checkDeclaration(inst string, start int) error {
 		}
 		if !strings.EqualFold(encoding, "utf-8") && !strings.EqualFold(encoding, "utf8") {
 			return unsupported
+		}
+		if rest != "" && strings.IndexByte(xmlSpace, rest[0]) < 0 {
+			return malformed
 		}
 		rest = strings.TrimLeft(rest, xmlSpace)
 	}
@@ -404,6 +421,112 @@ func isEncodingName(name string) bool {
 		return false
 	}
 	return name != ""
+}
+
+// checkInstruction reads over what encoding/xml took for a processing instruction and does not check:
+// the target is a name without a colon, and whitespace or nothing follows it.
+func (r *treeReader) checkInstruction(t xml.ProcInst, before, after int64) error {
+	if !isNameText(t.Target) || strings.ContainsRune(t.Target, ':') {
+		return r.parseErrorAt(reasonNotAName, before)
+	}
+	next := int(before) + 2 + len(t.Target)
+	if next+2 <= int(after) && r.data[next] == '?' && r.data[next+1] == '>' {
+		return nil
+	}
+	if next < int(after) && isSpaceByte(r.data[next]) {
+		return nil
+	}
+	return r.parseErrorAt(reasonMalformedInstruction, before)
+}
+
+// checkStartTag reads over the text of an opening or self-closing tag, from its `<` to its `>`, as
+// encoding/xml accepted it, and refuses what the grammar of XML does not allow: an attribute that does
+// not follow whitespace.
+func (r *treeReader) checkStartTag(tag []byte, before int64) error {
+	i := 1
+	for i < len(tag) && isNameByte(tag[i]) {
+		i++
+	}
+	for {
+		start := i
+		for i < len(tag) && isSpaceByte(tag[i]) {
+			i++
+		}
+		if i >= len(tag) {
+			return r.parseErrorAt(reasonIllFormed, before+int64(i))
+		}
+		if tag[i] == '>' || tag[i] == '/' {
+			return nil
+		}
+		if i == start {
+			// Whitespace before the name of an attribute, also after the name of the element.
+			return r.parseErrorAt(reasonAttributeWithoutSpace, before+int64(i))
+		}
+		name := i
+		for i < len(tag) && isNameByte(tag[i]) {
+			i++
+		}
+		if i == name {
+			return r.parseErrorAt(reasonNotAName, before+int64(name))
+		}
+		for i < len(tag) && isSpaceByte(tag[i]) {
+			i++
+		}
+		if i >= len(tag) || tag[i] != '=' {
+			return r.parseErrorAt(reasonMalformedAttribute, before+int64(i))
+		}
+		for i++; i < len(tag) && isSpaceByte(tag[i]); i++ {
+		}
+		if i >= len(tag) || tag[i] != '"' && tag[i] != '\'' {
+			return r.parseErrorAt(reasonMalformedAttribute, before+int64(i))
+		}
+		quote := tag[i]
+		for i++; i < len(tag) && tag[i] != quote; i++ {
+			if tag[i] == '<' {
+				return r.parseErrorAt(reasonLtInAttribute, before+int64(i))
+			}
+		}
+		if i >= len(tag) {
+			return r.parseErrorAt(reasonIllFormed, before+int64(i))
+		}
+		i++
+	}
+}
+
+// isNameText reports whether a name is one as the ASCII part of XML writes it: a letter or an
+// underscore, then letters, digits, dots, dashes and underscores, or a character outside ASCII.
+func isNameText(name string) bool {
+	if name == "" {
+		return false
+	}
+	for i := 1; i < len(name); i++ {
+		if !isNameByte(name[i]) {
+			return false
+		}
+	}
+	first := name[0]
+	return first >= 0x80 || first == '_' || first >= 'a' && first <= 'z' || first >= 'A' && first <= 'Z'
+}
+
+// isNameByte reports whether a byte may be in a name: a letter, a digit, `_`, `.`, `-`, `:`, or a byte
+// of a character outside ASCII, whose validity encoding/xml has checked.
+func isNameByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '-' || c == ':' || c >= 0x80
+}
+
+func isSpaceByte(c byte) bool { return c == ' ' || c == '\t' || c == '\r' || c == '\n' }
+func onlySpace(text []byte) bool {
+	for _, c := range text {
+		if !isSpaceByte(c) {
+			return false
+		}
+	}
+	return true
+}
+
+// parseErrorAt is parseError at a byte of the input rather than at the end of the last token.
+func (r *treeReader) parseErrorAt(reason string, offset int64) error {
+	return fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reason, offset)
 }
 
 // start checks an opening or self-closing tag against the limits, binds its namespace declarations
@@ -658,9 +781,16 @@ func isXMLCharacterData(text string) bool {
 }
 
 // surrogateReferenceAt gives the offset of a reference to a surrogate, which encoding/xml reads as
-// U+FFFD instead of refusing it.
+// U+FFFD instead of refusing it. A reference inside a CDATA section, a comment or an instruction is
+// text there, and is passed over.
 func surrogateReferenceAt(data []byte) (int, bool) {
 	for i := 0; i+2 < len(data); i++ {
+		if data[i] == '<' {
+			if end := referenceIsText(data, i); end > i {
+				i = end - 1
+				continue
+			}
+		}
 		if data[i] != '&' || data[i+1] != '#' {
 			continue
 		}
@@ -687,6 +817,27 @@ func surrogateReferenceAt(data []byte) (int, bool) {
 		i = j - 1
 	}
 	return 0, false
+}
+
+// referenceIsText gives the offset after a construct that starts at `start` and in which references
+// are text: a CDATA section, a comment or a processing instruction; `start` when it is none of them
+// or never ends.
+func referenceIsText(data []byte, start int) int {
+	var closing []byte
+	switch {
+	case bytes.HasPrefix(data[start:], []byte("<![CDATA[")):
+		closing = []byte("]]>")
+	case bytes.HasPrefix(data[start:], []byte("<!--")):
+		closing = []byte("-->")
+	case bytes.HasPrefix(data[start:], []byte("<?")):
+		closing = []byte("?>")
+	default:
+		return start
+	}
+	if end := bytes.Index(data[start:], closing); end >= 0 {
+		return start + end + len(closing)
+	}
+	return start
 }
 
 func digitValue(c byte, base int) int {

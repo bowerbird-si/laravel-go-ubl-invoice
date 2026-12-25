@@ -48,6 +48,11 @@ var (
 	// detecting its MIME type.
 	ErrAttachmentIO = errors.New("ublinvoice: attachment I/O error")
 
+	// ErrFileAttachmentsDisabled indicates that a path was given for an attachment while the generator
+	// does not read files: with file attachments disabled, a path is refused before anything on disk
+	// is looked at, and the error is the same whether or not the file exists.
+	ErrFileAttachmentsDisabled = errors.New("ublinvoice: file path attachments are disabled")
+
 	// ErrAttachmentTooLarge indicates that a file attachment exceeds MaxAttachmentBytes.
 	ErrAttachmentTooLarge = errors.New("ublinvoice: attachment exceeds maximum byte limit")
 

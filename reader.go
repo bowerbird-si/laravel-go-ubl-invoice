@@ -413,10 +413,12 @@ func integerField(n *xmlNode, tag string) (*int, error) {
 	if s == nil {
 		return nil, nil
 	}
-	v, err := strconv.Atoi(strings.Trim(*s, " \t\n\r"))
+	// A type code is a whole number that fits in 32 bits, as the codes of UNCL 1001 do.
+	parsed, err := strconv.ParseInt(strings.Trim(*s, " \t\n\r"), 10, 32)
 	if err != nil {
 		return nil, fmt.Errorf("%w: cbc:%s is not a whole number", ErrMalformedXML, tag)
 	}
+	v := int(parsed)
 	return &v, nil
 }
 

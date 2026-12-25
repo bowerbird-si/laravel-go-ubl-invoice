@@ -111,7 +111,7 @@ func (g *Generator) writeAttachment(w *xmlWriter, att *Attachment) error {
 	// With file attachments disabled, a path is refused before anything on disk is looked at: the
 	// error is then the same whether or not the file exists.
 	if att.FilePath != nil && *att.FilePath != "" && !g.cfg.allowFileAttachments {
-		return fmt.Errorf("%w: file path attachments are disabled", ErrAttachmentIO)
+		return ErrFileAttachmentsDisabled
 	}
 	if err := att.Validate(); err != nil {
 		return err
@@ -163,7 +163,7 @@ func (g *Generator) writeAttachment(w *xmlWriter, att *Attachment) error {
 // readAttachmentFile reads a local file the application named, never one named in a document.
 func (g *Generator) readAttachmentFile(path string) ([]byte, string, error) {
 	if !g.cfg.allowFileAttachments {
-		return nil, "", fmt.Errorf("%w: file path attachments are disabled", ErrAttachmentIO)
+		return nil, "", ErrFileAttachmentsDisabled
 	}
 	info, err := os.Stat(path)
 	if err != nil {
