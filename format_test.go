@@ -137,7 +137,26 @@ func TestDaysBetween(t *testing.T) {
 	if got := daysBetween(*end, *start); got != 36 {
 		t.Fatalf("the other way round: got %d, want 36", got)
 	}
+	// The days of the calendar, with the leap year rule: 2000 is a leap year and 1900 is not.
+	for _, c := range []struct {
+		from yearMonthDay
+		to   yearMonthDay
+		want int
+	}{
+		{yearMonthDay{2026, 1, 25}, yearMonthDay{2026, 2, 5}, 11},
+		{yearMonthDay{2026, 2, 28}, yearMonthDay{2026, 7, 1}, 123},
+		{yearMonthDay{2000, 1, 1}, yearMonthDay{2001, 1, 1}, 366},
+		{yearMonthDay{1900, 1, 1}, yearMonthDay{1901, 1, 1}, 365},
+		{yearMonthDay{1969, 12, 31}, yearMonthDay{1970, 1, 1}, 1},
+	} {
+		if got := daysBetween(*Date(c.from.year, time.Month(c.from.month), c.from.day), *Date(c.to.year, time.Month(c.to.month), c.to.day)); got != c.want {
+			t.Errorf("%v to %v: got %d, want %d", c.from, c.to, got, c.want)
+		}
+	}
 }
+
+// yearMonthDay is a date of a case, as the digits are written.
+type yearMonthDay struct{ year, month, day int }
 
 func TestParseDecimal(t *testing.T) {
 	for text, want := range map[string]string{
