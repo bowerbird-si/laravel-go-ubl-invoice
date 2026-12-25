@@ -10,19 +10,15 @@ license = "MIT"
 url = "https://github.com/num-num/ubl-invoice"
 
 [fixtures]
-# The fixtures come from their owner, the Rust port of num-num/ubl-invoice.
-# `scripts/kit parity sync` copies them into `path`; ability ids are shared.
+# The fixtures come from their owner, the Rust port of num-num/ubl-invoice: PHP's answers, generated
+# there in the pinned image. `scripts/kit parity sync` copies them into `path`; ability ids are shared.
 count = 183
-source = "github.com/bowerbird-si/laravel-rust-ubl-invoice@d2a6221a435e06bc4aa027a17e39e19d0384eefb:conformance/fixtures"
+source = "github.com/bowerbird-si/laravel-rust-ubl-invoice@e227c4e458b7b846be7003e2c4a65c29d6a31e02:conformance/fixtures"
 path = "testdata/conformance"
 
 [parity]
 level = "full"
-verified = 2026-12-15
-
-# ---------------------------------------------------------------------------
-# Generator & XML serialization
-# ---------------------------------------------------------------------------
+verified = 2026-12-25
 
 [[ability]]
 id = "generator.invoice"
@@ -31,8 +27,11 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceWrite",
-  "generator_test.go::TestGeneratorConcurrentCurrencies",
+  "unit_edges_test.go::TestGeneratorIsThreadSafeAcrossConcurrentCurrencies",
+  "laravelublinvoice/package_test.go::TestServiceAppliesItsConfiguration",
   "testdata/conformance/write.json#write-invoice-simple",
+  "testdata/conformance/write.json#write-invoice-everything",
+  "cookbook_test.go::TestRecipe1InvoiceWithPDF",
 ]
 
 [[ability]]
@@ -49,11 +48,28 @@ tests = [
 [[ability]]
 id = "generator.debit_note"
 upstream = "Generator::debitNote(DebitNote $debitNote, $currencyId = 'EUR')"
-status = "covered"
+status = "diverged"
 core = true
+reason = "A DebitNote has no buyer reference, originator document reference or project reference in the UBL 2.1 schema, so the port leaves the three out where PHP writes them. A DebitNoteLine has no invoice period and no order line reference: a line that has either is refused where PHP writes it."
 tests = [
   "conformance_test.go::TestConformanceWrite",
+  "xsd_order_test.go::TestElementsFollowTheXSDSequences",
   "testdata/conformance/write.json#write-debit-note-simple",
+  "testdata/conformance/write.json#write-debit-note-references-and-buyer-reference",
+  "testdata/conformance/write.json#write-debit-note-line-with-order-line-reference",
+  "testdata/conformance/write.json#write-debit-note-line-with-period",
+]
+
+[[ability]]
+id = "generator.currency_state"
+upstream = "Generator::$currencyID (public static)"
+status = "diverged"
+core = false
+reason = "PHP keeps the currency in a public static property that every serializer reads. The port passes it to each call (ublinvoice.GenerateInvoice(invoice, ublinvoice.WithCurrency(\"USD\"))) or holds it on laravelublinvoice.Config.CurrencyID, so two goroutines write documents in different currencies at the same time."
+tests = [
+  "unit_edges_test.go::TestGeneratorIsThreadSafeAcrossConcurrentCurrencies",
+  "laravelublinvoice/package_test.go::TestServiceAppliesItsConfiguration",
+  "laravelublinvoice/package_test.go::TestPackageRegistrationAndResponses",
 ]
 
 [[ability]]
@@ -63,7 +79,95 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceWrite",
-  "testdata/conformance/write.json#write-xml-escaping-and-edge-cases",
+  "testdata/conformance/write.json#write-xml-escaping-with-tax-schemes",
+  "testdata/conformance/write.json#write-attribute-above-ascii",
+  "conformance_generated_test.go::TestGeneratedWriteMatchesPHP",
+]
+
+[[ability]]
+id = "generator.element_order"
+upstream = "Invoice::xmlSerialize() and the other xmlSerialize() methods: the order of the elements"
+status = "diverged"
+core = true
+reason = "The port writes the children of every element in the order of the UBL 2.1 schemas, which a validator checks. PHP writes the document references of an invoice in another order (despatch after contract), on a credit note the type code and the notes before the tax point date, and on a credit note line and a debit note line the tax total after the allowances and charges."
+tests = [
+  "xsd_order_test.go::TestElementsFollowTheXSDSequences",
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-invoice-references-in-schema-order",
+  "testdata/conformance/write.json#write-credit-note-tax-point-date-and-type-code",
+  "testdata/conformance/write.json#write-credit-note-line-tax-total-and-allowance",
+]
+
+[[ability]]
+id = "generator.schema_requirements"
+upstream = "Generator writes a model without checking it against the UBL 2.1 schemas"
+status = "diverged"
+core = true
+reason = "The port refuses a document the UBL 2.1 schema refuses and PHP writes: an invoice, a credit note or a debit note without a line, a document reference or an order reference without ID, an address line without its line, a tax scheme missing from a party's tax scheme or from a tax category, an additional item property without a name, an invoice line without an item, an attachment whose text is not base64, and a supplier account ID on the supplier party. The error says which element is missing. required_children_test.go lists every element with a required child."
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "required_children_test.go::TestEveryRequiredChildIsRefusedOrWritten",
+  "testdata/conformance/write.json#write-invoice-without-lines",
+  "testdata/conformance/write.json#write-credit-note-without-lines",
+  "testdata/conformance/write.json#write-debit-note-without-lines",
+  "testdata/conformance/write.json#write-contract-reference-without-id",
+  "testdata/conformance/write.json#write-order-reference-without-id",
+  "testdata/conformance/write.json#write-address-line-without-text",
+  "testdata/conformance/write.json#write-delivery-location-line-without-text",
+  "testdata/conformance/write.json#write-party-tax-scheme-without-scheme",
+  "testdata/conformance/write.json#write-tax-category-without-scheme",
+  "testdata/conformance/write.json#write-additional-item-property-without-name",
+  "testdata/conformance/write.json#write-invoice-line-without-item",
+  "testdata/conformance/write.json#write-attachment-invalid-base64",
+]
+
+[[ability]]
+id = "payment_terms.amount_currency"
+upstream = "PaymentTerms::xmlSerialize(): cbc:Amount with currencyID from Generator::$currencyID"
+status = "diverged"
+core = true
+reason = "The amount of the payment terms carries the currency of the call, as every other amount of the document. PHP writes EUR there, also on an invoice in another currency."
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-payment-terms-amount-usd",
+]
+
+[[ability]]
+id = "classified_tax_category.exemption_reason"
+upstream = "ClassifiedTaxCategory::xmlSerialize(): cbc:TaxExemptionReasonCode and cbc:TaxExemptionReason"
+status = "diverged"
+core = true
+reason = "A classified tax category writes cbc:TaxExemptionReasonCode when a code is set and cbc:TaxExemptionReason when a reason is set, each on its own. PHP writes both only under a code, the reason as an empty element when there is none, and leaves a reason out that has no code."
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-classified-tax-exemption-code-only",
+  "testdata/conformance/write.json#write-classified-tax-exemption-reason-only",
+]
+
+[[ability]]
+id = "generator.attribute_names"
+upstream = "setStandardItemIdentification($id, $attributes) and the other setters that take attributes"
+status = "diverged"
+core = true
+reason = "An attribute the UBL 2.1 schema does not declare on the element is refused, with the element and the attribute in the error; PHP writes it. An identifier such as cbc:ID has the scheme attributes and no list attributes, and cbc:CompanyLegalForm has languageID and languageLocaleID only."
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-attribute-not-in-schema",
+  "testdata/conformance/write.json#write-company-legal-form-language",
+]
+
+[[ability]]
+id = "payment_mandate.account"
+upstream = "PaymentMandate::setPayeeFinancialAccount()"
+status = "diverged"
+core = false
+reason = "The account of a payment mandate is cac:PayerFinancialAccount in the UBL 2.1 schema and in the port; PHP writes the element of the payee's account, which the schema has no place for there. The reader takes both names."
+tests = [
+  "conformance_test.go::TestConformanceWrite",
+  "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
+  "testdata/conformance/write.json#write-payment-mandate-account",
+  "testdata/conformance/read.json#read-payment-mandate-payer-account",
 ]
 
 [[ability]]
@@ -73,18 +177,29 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceWrite",
+  "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
   "testdata/conformance/write.json#write-invoice-ubl22-usd",
-  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+  "testdata/conformance/write.json#write-buyer-reference-empty",
+  "testdata/conformance/write.json#write-buyer-reference-zero",
+  "docs_snippets_test.go::TestTheCurrencySnippet",
 ]
 
 [[ability]]
 id = "profile.en16931_peppol_bis3"
-upstream = "EN 16931 and Peppol BIS Billing 3.0 full invoice profile serialization"
-status = "covered"
+upstream = "The EN 16931 and Peppol BIS Billing 3.0 invoice example of the README of the PHP package"
+status = "diverged"
 core = true
+reason = "The example puts the supplier's account ID on the supplier party and gives the language of the legal form an attribute the schema does not declare, so the port refuses it as PHP writes it. Without the first, and with the second as languageID, the port writes the same fields in the order of the schema. The port does not check the rules of EN 16931 or of Peppol."
 tests = [
   "conformance_test.go::TestConformanceWrite",
+  "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
   "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+  "docs_snippets_test.go::TestIdentifiersSnippet",
+  "docs_snippets_test.go::TestParticipantAddressesSnippet",
+  "docs_snippets_test.go::TestAttributesSnippet",
+  "docs_snippets_test.go::TestExemptionReasonSnippet",
 ]
 
 [[ability]]
@@ -95,13 +210,11 @@ core = false
 tests = [
   "conformance_test.go::TestConformanceWrite",
   "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
   "testdata/conformance/write.json#write-credit-note-self-billing",
   "testdata/conformance/read.json#read-credit-note-self-billing",
+  "cookbook_test.go::TestRecipe2CreditNoteForAnEarlierInvoice",
 ]
-
-# ---------------------------------------------------------------------------
-# Reader & XML deserialization
-# ---------------------------------------------------------------------------
 
 [[ability]]
 id = "reader.parse_invoice"
@@ -110,8 +223,12 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
   "testdata/conformance/read.json#read-invoice-en16931-peppol-full",
   "testdata/conformance/read.json#read-xml-escaping-and-edge-cases",
+  "testdata/conformance/read.json#read-amount-many-digits",
+  "conformance_generated_test.go::TestGeneratedReadMatchesPHP",
+  "unit_edges_test.go::TestTypedReaderMethodsEnforceDocumentKind",
 ]
 
 [[ability]]
@@ -121,6 +238,7 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
   "testdata/conformance/read.json#read-credit-note-simple",
   "testdata/conformance/read.json#read-credit-note-self-billing",
 ]
@@ -130,12 +248,73 @@ id = "reader.parse_debit_note"
 upstream = "Reader::ubl()->parse() for UBL DebitNote (cac:RequestedMonetaryTotal and cac:DebitNoteLine)"
 status = "diverged"
 core = true
-reason = "Reads cac:RequestedMonetaryTotal (falling back to cac:LegalMonetaryTotal) and optional cac:TaxTotal so generated UBL 2.1 DebitNote documents round-trip cleanly."
+reason = "Reads cac:RequestedMonetaryTotal, falling back to cac:LegalMonetaryTotal, and an optional cac:TaxTotal. PHP throws a TypeError for a document without cac:TaxTotal, and for a debit note without cac:LegalMonetaryTotal; the port reads the document."
 tests = [
   "conformance_test.go::TestConformanceRead",
-  "generator_test.go::TestGenerateAndRoundTripDebitNote",
+  "conformance_test.go::TestConformanceReadFields",
+  "unit_edges_test.go::TestTypedReaderMethodsEnforceDocumentKind",
   "testdata/conformance/read.json#read-debit-note-simple",
   "testdata/conformance/read.json#read-debit-note-with-tax",
+  "testdata/conformance/read.json#read-invoice-simple",
+  "laravelublinvoice/package_test.go::TestServiceGeneratesAndParsesCreditAndDebitNotes",
+]
+
+[[ability]]
+id = "reader.typed_values"
+upstream = "ReaderHelper::getTagValue() with (float), (int), filter_var() and Carbon for the typed elements"
+status = "diverged"
+core = true
+reason = "A date, a time, a number or a boolean whose text is not of its XML Schema type is an error that names the element. PHP rolls a date that does not exist over to the next month, takes a date or a time without leading zeros and 24:00:00, reads the start of a number (381 for 381abc, 100 for 100abc.50, 1000 for 1e3, 1 for 1,5) and takes any text but 0 as true. cbc:ChargeIndicator is a boolean of XML Schema here: 1 and ` true ` are a charge, where PHP reads an allowance from any text but true. Other text is an error, and so is an allowance or charge without the indicator, which the schema requires."
+tests = [
+  "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
+  "security_test.go::TestChargeIndicatorIsABooleanOfXMLSchema",
+  "testdata/conformance/read.json#read-charge-indicator-one",
+  "testdata/conformance/read.json#read-charge-indicator-spaces",
+  "testdata/conformance/read.json#read-charge-indicator-yes",
+  "testdata/conformance/read.json#read-charge-indicator-absent",
+  "testdata/conformance/read.json#read-issue-date-impossible",
+  "testdata/conformance/read.json#read-issue-date-unpadded",
+  "testdata/conformance/read.json#read-issue-date-words",
+  "testdata/conformance/read.json#read-issue-time-unpadded",
+  "testdata/conformance/read.json#read-issue-time-midnight",
+  "testdata/conformance/read.json#read-copy-indicator-yes",
+  "testdata/conformance/read.json#read-type-code-with-letters",
+  "testdata/conformance/read.json#read-amount-with-letters",
+  "testdata/conformance/read.json#read-amount-exponent",
+  "testdata/conformance/read.json#read-amount-comma",
+  "security_test.go::TestTypedValuesNameTheElementAndNotTheText",
+  "cookbook_test.go::TestRecipe4ClassifyParseErrors",
+]
+
+[[ability]]
+id = "reader.repeated_element"
+upstream = "ReaderHelper::getTag(): the first element of a name in a document"
+status = "diverged"
+core = true
+reason = "Where the schema has an element once and a document has it more than once, the reader keeps the first, as PHP does: the note, the payment terms, the order reference, the delivery, the parties, and in a line, an item, a party or a price every element it reads once. The exception is the tax total: a document in a tax currency has two cac:TaxTotal, in the document currency and in the tax currency, and nothing in UBL says which comes first, so the first whose amount is in the document currency is the one, and otherwise the first. PHP keeps the first whatever its currency, throws a TypeError for two cac:OrderReference and keeps the last of two cac:TaxCategory in a tax subtotal."
+tests = [
+  "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
+  "security_test.go::TestTaxTotalIsTheOneInTheDocumentCurrency",
+  "testdata/conformance/read.json#read-tax-currency-second-total",
+  "testdata/conformance/read.json#read-tax-currency-foreign-total-first",
+  "testdata/conformance/read.json#read-tax-totals-one-currency",
+  "testdata/conformance/read.json#read-order-reference-twice",
+  "testdata/conformance/read.json#read-tax-subtotal-two-categories",
+]
+
+[[ability]]
+id = "reader.issue_date"
+upstream = "Invoice::getIssueDate(): ?DateTime"
+status = "diverged"
+core = false
+reason = "For a document without an issue date, or with an empty one, PHP returns the current date and time; the port leaves IssueDate nil."
+tests = [
+  "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
+  "testdata/conformance/read.json#read-issue-date-absent",
+  "testdata/conformance/read.json#read-issue-date-empty",
 ]
 
 [[ability]]
@@ -145,6 +324,7 @@ status = "covered"
 core = false
 tests = [
   "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
   "testdata/conformance/read.json#read-ubl20-commodity-code-and-tax-currency",
 ]
 
@@ -153,10 +333,69 @@ id = "reader.limits_and_dtd"
 upstream = "Reader::ubl() XML parser configuration"
 status = "diverged"
 core = true
-reason = "Enforces configurable Limits (MaxBytes, MaxDepth, MaxElements, MaxAttributes, and MaxTokenBytes) and rejects DOCTYPE/DTD directives and unknown XML entity references instead of exposing a Sabre\\Xml\\Service."
+reason = "Enforces configurable Limits (MaxBytes, MaxDepth, MaxElements, MaxAttributes with the namespace declarations counted, at most 256 declarations in scope at one time, and MaxTokenBytes, in which the name and the value of a namespace declaration count as every attribute does) and rejects DOCTYPE declarations, unknown entity references, an XML declaration that is not first or not XML 1.0 in UTF-8, and content outside the root element, instead of returning a Sabre\\Xml\\Service. A parse error names the reason and the byte offset, never the text of the document. The time and the memory to read a document grow with its size: an element shares the namespace name of its declaration and holds no copy of it."
 tests = [
-  "reader_test.go::TestReaderRejectsUnsafeXMLDirectives",
-  "reader_test.go::TestReaderEnforcesResourceLimits",
+  "security_test.go::TestRejectsXXEDoctypeAndExternalEntity",
+  "security_test.go::TestRejectsBillionLaughsEntityExpansion",
+  "security_test.go::TestEnforcesMaxBytesLimit",
+  "security_test.go::TestEnforcesMaxDepthLimit",
+  "security_test.go::TestEnforcesMaxElementsLimit",
+  "security_test.go::TestNamespaceDeclarationsAreAttributesAndAreCapped",
+  "security_test.go::TestEnforcesMaxAttributesPerElementLimit",
+  "security_test.go::TestReadingTimeGrowsWithDeclarations",
+  "security_test.go::TestReadingTimeDoesNotDependOnTheLengthOfANamespaceName",
+  "security_test.go::TestReadingTimeGrowsWithTheDocument",
+  "security_test.go::TestReadingTimeGrowsWithCommentsInText",
+  "security_test.go::TestParseErrorsNameAByteOffset",
+  "security_test.go::TestAttributeErrorsNameTheElement",
+  "security_test.go::TestReferenceAndCDataOutsideTheRootAreRefused",
+  "xmltree_internal_test.go::TestElementsShareTheNamespaceOfTheirDeclaration",
+  "security_test.go::TestANamespaceDeclarationCountsTowardsTheTextLimit",
+  "security_test.go::TestEnforcesMaxTokenBytesLimit",
+  "testdata/conformance/read.json#read-depth-seventy",
+  "testdata/conformance/read.json#read-declaration-latin-one",
+  "laravelublinvoice/package_test.go::TestRecipe3ReadAnUploadedInvoice",
+  "laravelublinvoice/package_test.go::TestParseUploadsAndSecurityLimits",
+  "security_test.go::TestRejectsUnknownCustomEntityReferenceWithoutDoctype",
+  "security_test.go::TestRejectsInvalidUTF8AndUnsupportedRoot",
+]
+
+[[ability]]
+id = "reader.well_formedness"
+upstream = "libxml 2.9.14 through Sabre\\Xml\\Service: what is well-formed XML, and what else libxml refuses"
+status = "diverged"
+core = true
+reason = "The reader refuses what libxml, PHP's parser, refuses: a prefix declared to no namespace (xmlns:p=\"\"), a namespace name that is not a URI (a character outside ! to ~ in it, or one of \" % < > ^ ` { | } \\, a % that is not an escape), a processing instruction whose target is xml in another case, the prefix xmlns in a name, a declaration that binds a reserved prefix, two attributes with one name in one namespace, no whitespace between attributes and none after the target of an instruction, a < in an attribute value, a reference or a CDATA section after the root, two hyphens in a comment, a character XML 1.0 does not allow anywhere, and an XML declaration of another shape than that of XML 1.0. A namespace name and a binding are read on the value as it is read, so a character reference writes its character, and a declaration of an element is in scope over its whole start tag. What libxml refuses and the port reads: xml:space with another value than default or preserve, a processing instruction whose target begins with xml in another way than xml-stylesheet and xml-model, and a namespace name with [ or ] outside the host of a URL or with another shape that is not a URI, as :::. What the port refuses and libxml reads: an XML declaration without whitespace between its parts. Names are those of the Fifth Edition, which libxml reads too. One more difference: encoding/xml, the parser under the reader, has the name tables of the Fourth Edition of XML 1.0, so a name that starts with U+0387, with a character of the planes 1 to 14 (an emoji) or with U+F900 is refused, where libxml and the Rust port read it: they follow the Fifth Edition."
+tests = [
+  "conformance_test.go::TestConformanceRead",
+  "security_test.go::TestANamespaceNameIsAURI",
+  "security_test.go::TestCharacterReferencesHoldDigitsOnly",
+  "security_test.go::TestRejectsDisallowedControlCharacterReference",
+  "security_test.go::TestNamesAndNamespacePrefixes",
+  "security_test.go::TestParseErrorsNameAByteOffset",
+  "security_test.go::TestTheXMLDeclarationHasOneShape",
+  "security_test.go::TestLineEndingsAndAdjacentText",
+  "security_test.go::TestTwoAttributesMayNotHaveOneNameInOneNamespace",
+  "security_test.go::TestByteOrderMarkBeforeTheDeclarationIsRead",
+  "conformance_test.go::TestConformanceReadFields",
+  "testdata/conformance/read.json#read-namespace-written-with-references",
+  "testdata/conformance/read.json#read-empty-namespace-prefix",
+  "testdata/conformance/read.json#read-xml-in-another-case",
+  "testdata/conformance/read.json#read-xmlns-prefix-in-a-name",
+  "testdata/conformance/read.json#read-no-whitespace-between-attributes",
+  "testdata/conformance/read.json#read-markup-in-attribute-value",
+  "testdata/conformance/read.json#read-reference-after-the-root",
+  "testdata/conformance/read.json#read-forbidden-character-in-comment",
+  "testdata/conformance/read.json#read-double-hyphen-in-comment",
+  "testdata/conformance/read.json#read-declaration-after-attribute",
+  "testdata/conformance/read.json#read-stylesheet-instruction",
+  "testdata/conformance/read.json#read-namespace-name-with-a-space",
+  "testdata/conformance/read.json#read-namespace-name-with-a-newline",
+  "testdata/conformance/read.json#read-attributes-one-expanded-name",
+  "testdata/conformance/read.json#read-xml-prefix-by-reference",
+  "testdata/conformance/read.json#read-declaration-without-space",
+  "testdata/conformance/read.json#read-xml-space-value",
+  "testdata/conformance/read.json#read-instruction-target-xmlversion",
 ]
 
 [[ability]]
@@ -164,26 +403,25 @@ id = "reader.helper"
 upstream = "ReaderHelper (getTag, getTagValue, getArrayValue on Doctrine ArrayCollection)"
 status = "diverged"
 core = false
-reason = "Parses XML directly through a bounded namespace-aware streaming reader into typed Go structs rather than exposing Doctrine ArrayCollection traversal helpers."
+reason = "Parses XML directly through a bounded reader into typed structs rather than exposing Doctrine ArrayCollection traversal helpers. The lists are slices from 0, so InvoiceLines[0] is the first line. PHP keeps the position of each element among the children of its parent as the key of a list (ReaderHelper::getArrayValue), so getInvoiceLines()[0] is null unless the first line is the first child of the document."
 tests = [
   "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
 ]
 
 [[ability]]
 id = "reader.roundtrip_field_fixes"
-upstream = "Deserialization of optional IssueTime, CopyIndicator='false', PayableRoundingAmount, line unitCode attributes, DeliveryLocation/DeliveryParty, AccountingContact, Contact ID, ProjectReference, and AdditionalItemProperty"
+upstream = "Deserialization of optional IssueTime, CopyIndicator='false', PayableRoundingAmount, line unitCode attributes, DeliveryLocation/DeliveryParty, AccountingContact, Contact ID, ProjectReference, AdditionalItemProperty and AllowanceChargeReasonCode"
 status = "diverged"
 core = false
-reason = "Leaves missing IssueTime as nil, parses CopyIndicator 'false' as false, reads cbc:PayableRoundingAmount into PayableRoundingAmount, reads unitCode/unitCodeListID from quantity attributes, and decodes DeliveryLocation, DeliveryParty, AccountingContact, Contact ID, ProjectReference, and AdditionalItemProperty entries."
+reason = "Leaves a missing IssueTime nil instead of filling it with the clock, reads cbc:PayableRoundingAmount from its own element, reads unitCode and unitCodeListID from the attributes of the quantity, and decodes DeliveryLocation, DeliveryParty, AccountingContact, Contact ID, ProjectReference, AdditionalItemProperty and the list of a country into their typed structs, where PHP drops them or reads them in the wrong place. A reason code with a fraction (1.5) is kept as text where PHP cuts it to 1."
 tests = [
   "conformance_test.go::TestConformanceRead",
+  "conformance_test.go::TestConformanceReadFields",
   "testdata/conformance/read.json#read-invoice-en16931-peppol-full",
   "testdata/conformance/read.json#read-ubl20-commodity-code-and-tax-currency",
+  "testdata/conformance/read.json#read-reason-code-fraction",
 ]
-
-# ---------------------------------------------------------------------------
-# Parties, addresses, contacts, tax, payment, items, references & periods
-# ---------------------------------------------------------------------------
 
 [[ability]]
 id = "model.parties_and_addresses"
@@ -193,8 +431,11 @@ core = true
 tests = [
   "conformance_test.go::TestConformanceWrite",
   "conformance_test.go::TestConformanceRead",
-  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
-  "testdata/conformance/write.json#write-xml-escaping-and-edge-cases",
+  "conformance_test.go::TestConformanceReadFields",
+  "testdata/conformance/write.json#write-party-details",
+  "testdata/conformance/write.json#write-invoice-everything",
+  "format_test.go::TestFormatEndpointSchemeID",
+  "laravelublinvoice/package_test.go::TestConfigValidation",
 ]
 
 [[ability]]
@@ -204,8 +445,9 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceWrite",
-  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
-  "testdata/conformance/write.json#write-xml-escaping-and-edge-cases",
+  "unit_edges_test.go::TestTaxCategoryDerivesItsIDFromThePercent",
+  "testdata/conformance/write.json#write-invoice-everything",
+  "testdata/conformance/write.json#write-xml-escaping-with-tax-schemes",
 ]
 
 [[ability]]
@@ -216,18 +458,23 @@ core = true
 tests = [
   "conformance_test.go::TestConformanceWrite",
   "conformance_test.go::TestConformanceRead",
-  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+  "conformance_test.go::TestConformanceReadFields",
+  "testdata/conformance/write.json#write-payment-means-details",
+  "testdata/conformance/write.json#write-invoice-everything",
 ]
 
 [[ability]]
 id = "settlement_period.serialize"
 upstream = "SettlementPeriod (StartDate, EndDate, DurationMeasure)"
-status = "covered"
+status = "diverged"
 core = false
+reason = "cbc:DurationMeasure holds the number of days between the start date and the end date. PHP writes the days left after whole months of its DateInterval, so 5 for the 36 days from 2026-01-10 to 2026-02-15."
 tests = [
   "conformance_test.go::TestConformanceWrite",
+  "testdata/conformance/write.json#write-settlement-period-of-four-months",
   "testdata/conformance/write.json#write-settlement-period-start-only",
-  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+  "format_test.go::TestDaysBetween",
+  "format_test.go::TestParseUBLDateAndTime",
 ]
 
 [[ability]]
@@ -238,7 +485,9 @@ core = true
 tests = [
   "conformance_test.go::TestConformanceWrite",
   "conformance_test.go::TestConformanceRead",
-  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+  "conformance_test.go::TestConformanceReadFields",
+  "testdata/conformance/write.json#write-item-identifications-and-properties",
+  "testdata/conformance/write.json#write-invoice-everything",
 ]
 
 [[ability]]
@@ -249,7 +498,9 @@ core = true
 tests = [
   "conformance_test.go::TestConformanceWrite",
   "conformance_test.go::TestConformanceRead",
-  "testdata/conformance/write.json#write-invoice-en16931-peppol-full",
+  "conformance_test.go::TestConformanceReadFields",
+  "testdata/conformance/write.json#write-invoice-references-in-schema-order",
+  "testdata/conformance/write.json#write-attachment-external-reference",
 ]
 
 [[ability]]
@@ -257,17 +508,16 @@ id = "attachment.file_path"
 upstream = "Attachment (filePath, base64Content, externalReference, getFilePathMimeType)"
 status = "diverged"
 core = true
-reason = "Supports inline bytes via Attachment.Base64Content, caps local file reads by MaxAttachmentBytes and AllowFileAttachments (disabled by default in the Laravel adapter), and detects MIME types via file extensions and magic bytes rather than libmagic."
+reason = "Holds inline bytes in Attachment.Base64Content, the caller encoding them as base64; caps local file reads by ublinvoice.WithMaxAttachmentBytes and laravelublinvoice.Config.MaxAttachmentBytes (file attachments disabled by default in the Laravel adapter); and gives the MIME type of a file from its first bytes and its extension, the table of the Rust port, rather than from libmagic. An attachment whose text is not base64 is refused where PHP writes it."
 tests = [
   "conformance_test.go::TestConformanceWrite",
-  "generator_test.go::TestAttachmentFilePathAndLimit",
-  "laravelublinvoice/package_test.go::TestAllowFileAttachmentsDefaultDisabledAndOptIn",
+  "security_test.go::TestGeneratorCanDisableAndBoundFileAttachments",
+  "security_test.go::TestAttachmentFromBytesAndBase64Roundtrip",
+  "mime_internal_test.go::TestDetectAttachmentMIME",
   "testdata/conformance/write.json#write-attachment-file-path",
+  "laravelublinvoice/package_test.go::TestAdapterDisablesFileAttachmentsByDefault",
+  "laravelublinvoice/package_test.go::TestAllowFileAttachmentsDefaultDisabledAndOptIn",
 ]
-
-# ---------------------------------------------------------------------------
-# Validation rules (12 classes)
-# ---------------------------------------------------------------------------
 
 [[ability]]
 id = "invoice.validate"
@@ -399,21 +649,41 @@ tests = [
   "testdata/conformance/validation.json#validate-tax-total-missing-amount",
 ]
 
-# ---------------------------------------------------------------------------
-# Number formatting, Schema, and Code lists
-# ---------------------------------------------------------------------------
-
 [[ability]]
 id = "number_formatter.format"
 upstream = "NumberFormatter::format($number, $decimals, $decimalSeparator, $thousandsSeparator)"
-status = "covered"
+status = "diverged"
 core = true
+reason = "PHP keeps an amount as a float and prints the digits of that float. The port keeps it as an exact Decimal and gives the same text wherever the float holds the digits as they were written (1.005 at two places is 1.01 in both). It differs where the float does not: format(1e23, 2) is 99999999999999991611392.00 in PHP and 100000000000000000000000.00 here, format(0.1, 17) is 0.10000000000000001 and 0.10000000000000000, format(1.5e-5, null) is 0.0000 and 0.000015, and format(0.30000000000000004, null) is 0.3 and 0.30000000000000004."
 tests = [
   "conformance_test.go::TestConformanceNumberFormatter",
-  "testdata/conformance/number_formatter.json#nf-zero-auto",
-  "testdata/conformance/number_formatter.json#nf-trailing-zeros-auto",
-  "testdata/conformance/number_formatter.json#nf-round-two",
-  "testdata/conformance/number_formatter.json#nf-custom-separators",
+  "format_test.go::TestFormatNumber",
+  "format_test.go::TestFormatNumberRoundsToAPowerOfTen",
+  "testdata/conformance/number_formatter.json#nf-float-double-digits",
+  "testdata/conformance/number_formatter.json#nf-float-seventeen-places",
+  "testdata/conformance/number_formatter.json#nf-float-tiny-without-scale",
+  "testdata/conformance/number_formatter.json#nf-float-large-without-scale",
+  "testdata/conformance/number_formatter.json#nf-float-fourteen-digits",
+  "testdata/conformance/number_formatter.json#nf-float-sum-noise",
+  "format_test.go::TestFormatNumberWherePHPsFloatDiffers",
+  "format_test.go::TestFormatNumberWithSeparators",
+  "conformance_generated_test.go::TestGeneratedNumberFormatterMatchesPHP",
+]
+
+[[ability]]
+id = "model.amounts"
+upstream = "Every amount, quantity, percent and multiplier is a float (setTaxAmount(float $taxAmount), setPercent(float $percent), ...)"
+status = "diverged"
+core = true
+reason = "Every amount, quantity, percent and multiplier is a Decimal that holds the digits it was parsed from, with no float on the way. A whole number converts (DecimalFromInt64); text is parsed as an xsd:decimal (ParseDecimal); a float converts through DecimalFromFloat, which takes the shortest decimal that reads back as the same float and refuses NaN and the infinities. The caller does the arithmetic: Decimal has no add, multiply or divide."
+tests = [
+  "conformance_test.go::TestDecimalMatchesTheReferenceModel",
+  "format_test.go::TestParseDecimal",
+  "format_test.go::TestDecimalFromFloat",
+  "security_test.go::TestRefusesNonFiniteFloatsAndTextThatIsNotADecimal",
+  "format_test.go::TestDecimalCompare",
+  "format_test.go::TestDecimalZeroValue",
+  "format_test.go::TestDecimalFormatPrintsNoDigit",
 ]
 
 [[ability]]
@@ -422,7 +692,7 @@ upstream = "Schema::INVOICE, CREDITNOTE, DEBITNOTE, CBC, CAC"
 status = "covered"
 core = true
 tests = [
-  "conformance_test.go::TestConformanceCodeLists",
+  "conformance_codelists_test.go::TestConformanceCodeLists",
   "testdata/conformance/codelists.json#codelist-schema",
 ]
 
@@ -432,7 +702,7 @@ upstream = "InvoiceTypeCode constants (7 UNCL1001 codes)"
 status = "covered"
 core = true
 tests = [
-  "conformance_test.go::TestConformanceCodeLists",
+  "conformance_codelists_test.go::TestConformanceCodeLists",
   "testdata/conformance/codelists.json#codelist-invoice-type-code",
 ]
 
@@ -442,7 +712,7 @@ upstream = "UNCL5305 constants (11 tax category codes)"
 status = "covered"
 core = true
 tests = [
-  "conformance_test.go::TestConformanceCodeLists",
+  "conformance_codelists_test.go::TestConformanceCodeLists",
   "testdata/conformance/codelists.json#codelist-uncl5305",
 ]
 
@@ -452,7 +722,7 @@ upstream = "UNCL4461 constants (82 payment means codes)"
 status = "covered"
 core = true
 tests = [
-  "conformance_test.go::TestConformanceCodeLists",
+  "conformance_codelists_test.go::TestConformanceCodeLists",
   "testdata/conformance/codelists.json#codelist-uncl4461",
 ]
 
@@ -462,7 +732,7 @@ upstream = "UnitCode constants (16 UNECE Rec 20 unit codes)"
 status = "covered"
 core = true
 tests = [
-  "conformance_test.go::TestConformanceCodeLists",
+  "conformance_codelists_test.go::TestConformanceCodeLists",
   "testdata/conformance/codelists.json#codelist-unit-code",
 ]
 
@@ -472,7 +742,7 @@ upstream = "EASCode constants (89 Peppol EAS scheme codes)"
 status = "covered"
 core = true
 tests = [
-  "conformance_test.go::TestConformanceCodeLists",
+  "conformance_codelists_test.go::TestConformanceCodeLists",
   "testdata/conformance/codelists.json#codelist-eas-code",
 ]
 
@@ -482,7 +752,7 @@ upstream = "ICDCode constants (233 ISO 6523 ICD scheme codes)"
 status = "covered"
 core = false
 tests = [
-  "conformance_test.go::TestConformanceCodeLists",
+  "conformance_codelists_test.go::TestConformanceCodeLists",
   "testdata/conformance/codelists.json#codelist-icd-code",
 ]
 
@@ -492,78 +762,6 @@ upstream = "VatExemptionCode constants (57 CEF VATEX codes)"
 status = "covered"
 core = false
 tests = [
-  "conformance_test.go::TestConformanceCodeLists",
+  "conformance_codelists_test.go::TestConformanceCodeLists",
   "testdata/conformance/codelists.json#codelist-vat-exemption-code",
 ]
-
-[[ability]]
-id = "generator.currency_state"
-upstream = "Generator::$currencyID (public static)"
-status = "planned"
-core = false
-
-[[ability]]
-id = "generator.element_order"
-upstream = "Invoice::xmlSerialize() and the other xmlSerialize() methods: the order of the elements"
-status = "planned"
-core = true
-
-[[ability]]
-id = "generator.schema_requirements"
-upstream = "Generator writes a model without checking it against the UBL 2.1 schemas"
-status = "planned"
-core = true
-
-[[ability]]
-id = "payment_terms.amount_currency"
-upstream = "PaymentTerms::xmlSerialize(): cbc:Amount with currencyID from Generator::$currencyID"
-status = "planned"
-core = true
-
-[[ability]]
-id = "classified_tax_category.exemption_reason"
-upstream = "ClassifiedTaxCategory::xmlSerialize(): cbc:TaxExemptionReasonCode and cbc:TaxExemptionReason"
-status = "planned"
-core = true
-
-[[ability]]
-id = "generator.attribute_names"
-upstream = "setStandardItemIdentification($id, $attributes) and the other setters that take attributes"
-status = "planned"
-core = true
-
-[[ability]]
-id = "payment_mandate.account"
-upstream = "PaymentMandate::setPayeeFinancialAccount()"
-status = "planned"
-core = false
-
-[[ability]]
-id = "reader.typed_values"
-upstream = "ReaderHelper::getTagValue() with (float), (int), filter_var() and Carbon for the typed elements"
-status = "planned"
-core = true
-
-[[ability]]
-id = "reader.repeated_element"
-upstream = "ReaderHelper::getTag(): the first element of a name in a document"
-status = "planned"
-core = true
-
-[[ability]]
-id = "reader.issue_date"
-upstream = "Invoice::getIssueDate(): ?DateTime"
-status = "planned"
-core = false
-
-[[ability]]
-id = "model.amounts"
-upstream = "Every amount, quantity, percent and multiplier is a float (setTaxAmount(float $taxAmount), setPercent(float $percent), ...)"
-status = "planned"
-core = true
-
-[[ability]]
-id = "reader.well_formedness"
-upstream = "libxml 2.9.14 through Sabre\\Xml\\Service: what is well-formed XML, and what else libxml refuses"
-status = "planned"
-core = true
