@@ -392,3 +392,55 @@ func TestServiceGeneratesAndParsesCreditAndDebitNotes(t *testing.T) {
 		t.Fatalf("the debit note: %v", err)
 	}
 }
+
+// Recipe 3 of the cookbook: read an uploaded invoice in a Laravel for Go route, through the service
+// of the application. Its limits are those of the package's configuration.
+func ingestInvoice(r *web.Request) (*ublinvoice.Invoice, error) {
+	form, err := r.Bind[uploadForm]()
+	if err != nil {
+		return nil, err
+	}
+	return laravelublinvoice.From(r).ParseInvoiceUpload(form.UBL)
+}
+
+func TestRecipe3ReadAnUploadedInvoice(t *testing.T) {
+	invoiceXML, err := ublinvoice.GenerateInvoice(sampleInvoice())
+	if err != nil {
+		t.Fatal(err)
+	}
+	creditXML, err := ublinvoice.GenerateCreditNote(sampleCreditNote())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg := laravelublinvoice.New(func(cfg *laravelublinvoice.Config) {
+		cfg.Limits.MaxBytes = 2 * 1024 * 1024
+		cfg.Limits.MaxDepth = 32
+		cfg.Limits.MaxElements = 20_000
+	})
+	client := newTestApp(t, func(route *routing.Router) {
+		route.Post("/invoices", func(r *web.Request) *web.Response {
+			invoice, err := ingestInvoice(r)
+			switch {
+			case err == nil:
+				return web.Text(*invoice.ID)
+			case errors.Is(err, ublinvoice.ErrUnsafeXML), errors.Is(err, ublinvoice.ErrInputTooLarge):
+				return web.Text("refused").WithStatus(http.StatusBadRequest)
+			case errors.Is(err, ublinvoice.ErrUnsupportedDocument):
+				return web.Text("not an invoice").WithStatus(http.StatusUnprocessableEntity)
+			default:
+				return web.Fail(err)
+			}
+		})
+	}, pkg)
+
+	client.Upload("/invoices", nil, webtest.File{
+		Field: "ubl", Name: "invoice.xml", Content: []byte(invoiceXML),
+	}).AssertOK().AssertSee("INV-2026-0001")
+	// A credit note sent to an invoice endpoint, and a document with a DOCTYPE.
+	client.Upload("/invoices", nil, webtest.File{
+		Field: "ubl", Name: "credit.xml", Content: []byte(creditXML),
+	}).AssertStatus(http.StatusUnprocessableEntity).AssertSee("not an invoice")
+	client.Upload("/invoices", nil, webtest.File{
+		Field: "ubl", Name: "xxe.xml", Content: []byte(`<?xml version="1.0"?><!DOCTYPE Invoice [<!ENTITY a "b">]><Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>`),
+	}).AssertStatus(http.StatusBadRequest).AssertSee("refused")
+}
