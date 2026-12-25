@@ -150,6 +150,8 @@ const (
 	reasonReservedPrefix         = "the document declares a namespace prefix or name that is reserved"
 	reasonReservedPrefixInUse    = "the document uses the namespace prefix xmlns, which is reserved"
 	reasonEmptyNamespace         = "the document declares a namespace prefix with an empty namespace name, which XML forbids"
+	reasonNotANamespaceName      = "the document declares a namespace name that is not a URI"
+	reasonAttributeTwice         = "the document has two attributes with one name in one namespace, which XML forbids"
 	reasonReservedTarget         = "a processing instruction has the reserved target xml, in another case"
 	reasonNotAName               = "the document has a name that is not an XML name"
 	reasonOutsideRoot            = "the document has content outside the root element"
@@ -259,7 +261,7 @@ func (r *treeReader) read() (*xmlNode, error) {
 				if !first {
 					return nil, r.parseError("an XML declaration must come first in the document")
 				}
-				if err := checkDeclaration(string(t.Inst), bytes.Index(r.data, []byte("<?xml"))); err != nil {
+				if err := checkDeclaration(string(t.Inst), int(offset)); err != nil {
 					return nil, err
 				}
 			} else if !isXMLCharacterData(string(t.Inst)) {
@@ -330,7 +332,8 @@ func (r *treeReader) read() (*xmlNode, error) {
 	return root, nil
 }
 
-// checkDeclaration reads the text of an XML declaration, which starts at `start`:
+// checkDeclaration reads the text of an XML declaration, whose error is reported at `start`, the
+// byte after its `?>`. The declaration:
 //
 //	<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
 //
@@ -585,6 +588,11 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 		if prefix != "" && a.Value == "" {
 			return nil, r.parseError(reasonEmptyNamespace)
 		}
+		// A namespace name is a URI, as PHP's parser reads it too. Read as it is written, a name
+		// with a space in it would put every element of that namespace in another one.
+		if !isNamespaceName(a.Value) {
+			return nil, r.parseError(reasonNotANamespaceName)
+		}
 		// The name and the value of a declaration are text of the document: they count towards the
 		// limit on text like every attribute, so a long namespace name cannot be read for free.
 		r.textBytes += len(a.Name.Space) + len(a.Name.Local) + len(a.Value)
@@ -597,6 +605,8 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 	r.openDeclarations = append(r.openDeclarations, declared)
 
 	node := &xmlNode{rawSpace: t.Name.Space}
+	// The attributes with a prefix, by the namespace and the name they expand to.
+	var expanded map[[2]string]struct{}
 	space, err := r.resolveName(t.Name, offset)
 	if err != nil {
 		return nil, err
@@ -608,13 +618,23 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 		}
 		if a.Name.Space != "" {
 			// An attribute with a prefix is in a namespace. PHP keeps those under a name no model
-			// reads, so they are dropped here; a prefix that is not declared is an error.
-			if _, ok := r.lookup(a.Name.Space); !ok {
+			// reads, so they are dropped here; a prefix that is not declared is an error, and two
+			// attributes may not have one name in one namespace, whatever prefixes write them.
+			uri, ok := r.lookup(a.Name.Space)
+			if !ok {
 				return nil, r.parseError(reasonUndeclaredPrefix)
 			}
 			if a.Name.Space == "xmlns" {
 				return nil, r.parseError(reasonReservedPrefixInUse)
 			}
+			if expanded == nil {
+				expanded = map[[2]string]struct{}{}
+			}
+			name := [2]string{uri, a.Name.Local}
+			if _, twice := expanded[name]; twice {
+				return nil, r.parseError(reasonAttributeTwice)
+			}
+			expanded[name] = struct{}{}
 			continue
 		}
 		if !utf8.ValidString(a.Value) {
@@ -630,6 +650,29 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 		node.attrs = append(node.attrs, XMLAttr{Name: a.Name.Local, Value: a.Value})
 	}
 	return node, nil
+}
+
+// isNamespaceName reports whether a namespace name is a URI by the characters PHP's parser, libxml,
+// takes in one: every character is one of `!` to `~`, and none is `"` `<` `>` `^` backtick `{` `|`
+// `}` `\`; a `%` begins an escape of two hexadecimal digits. `[` and `]` are taken here: libxml
+// takes them in the host of a URL and refuses them elsewhere.
+func isNamespaceName(name string) bool {
+	isHex := func(c byte) bool {
+		return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		switch {
+		case c == '%':
+			if i+2 >= len(name) || !isHex(name[i+1]) || !isHex(name[i+2]) {
+				return false
+			}
+			i += 2
+		case c < '!' || c > '~', strings.IndexByte("\"<>^`{|}\\", c) >= 0:
+			return false
+		}
+	}
+	return true
 }
 
 // xmlnsNamespace is the namespace name that no prefix and no default namespace may be bound to.

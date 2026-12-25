@@ -625,6 +625,9 @@ func TestNamesAndNamespacePrefixes(t *testing.T) {
 		rootStart + ` xmlns:XML="urn:x"><XML:Note/></Invoice>`,
 		rootStart + ` xmlns:xmlfoo="urn:x"><xmlfoo:Note xml:lang="nl"/></Invoice>`,
 		rootStart + ` xmlns:xml="http://www.w3.org/XML/1998/namespace"/>`,
+		// The prefix xml bound to its own namespace with the slash written as a reference.
+		rootStart + ` xmlns:xml="http://www.w3.org/XML/1998&#47;namespace" xml:lang="nl"/>`,
+		rootStart + ` xmlns:xml="http&#58;//www.w3.org/XML/1998/namespace"/>`,
 		rootStart + ` xmlns:ä="urn:x"><ä:b/></Invoice>`,
 		rootStart + ` xmlns:a.b="urn:x"><a.b:c/></Invoice>`,
 		rootStart + ` xmlns:a3="urn:x"><a3:c/></Invoice>`,
@@ -715,6 +718,101 @@ func TestANamespaceDeclarationCountsTowardsTheTextLimit(t *testing.T) {
 	}
 }
 
+// The characters PHP's parser, libxml, takes in a namespace name, each measured: a character outside
+// `!` to `~`, and `"` `%` (but an escape of two hexadecimal digits) `<` `>` `^` backtick `{` `|` `}`
+// `\` are refused there. Read as it is written, a namespace name with a space in it would put every
+// element of that namespace in another one, and the lines were read in none.
+func TestANamespaceNameIsAURI(t *testing.T) {
+	notAURI := "ublinvoice: malformed XML: the document declares a namespace name that is not a URI (byte "
+	forbidden := "ublinvoice: malformed XML: the document holds a character that XML 1.0 does not allow (byte "
+	bare := "<Invoice "
+	shapes := []func(value string) string{
+		func(value string) string { return rootStart + ` xmlns:p="` + value + `"/>` },
+		func(value string) string { return rootStart + ` xmlns:p="` + value + `"><p:a/></Invoice>` },
+		func(value string) string { return bare + `xmlns="` + value + `"/>` },
+		func(value string) string { return invoiceWith(`<a xmlns:p="` + value + `"/>`) },
+	}
+	for _, c := range []struct{ value, reason string }{
+		{" urn:x", notAURI}, {"urn:x ", notAURI}, {"urn:x y", notAURI},
+		{"urn:x\ty", notAURI}, {"urn:x\ny", notAURI}, {"urn:x\ry", notAURI},
+		{"urn:x&#9;y", notAURI}, {"urn:x&#10;y", notAURI}, {"urn:x&#13;y", notAURI}, {"urn:x&#32;y", notAURI},
+		{"urn:x\u007fy", notAURI}, {"urn:x\u00e9y", notAURI}, {"urn:x\u20acy", notAURI}, {"urn:x\U0001F600y", notAURI},
+		{"urn:x\u00a0y", notAURI},
+		{"urn:x&quot;y", notAURI}, {"urn:x&lt;y", notAURI}, {"urn:x>y", notAURI}, {"urn:x^y", notAURI},
+		{"urn:x`y", notAURI}, {"urn:x{y", notAURI}, {"urn:x|y", notAURI}, {"urn:x}y", notAURI}, {"urn:x\\y", notAURI},
+		{"urn:x%y", notAURI}, {"urn:x%4y", notAURI}, {"urn:x%4gy", notAURI}, {"urn:x%", notAURI},
+		// A character XML 1.0 does not allow is refused before the name is looked at.
+		{"urn:x\vy", forbidden},
+	} {
+		for _, shape := range shapes {
+			err := mustError(t, shape(c.value))
+			if !strings.HasPrefix(err.Error(), c.reason) {
+				t.Fatalf("%q: got %v", c.value, err)
+			}
+		}
+	}
+	// Every other character of `!` to `~` is read, an escape too. `[` and `]` are read here where
+	// libxml refuses them outside the host of a URL, as in `urn:x[y`: that is the difference left in
+	// a namespace name, and libxml reads `http://[::1]/y` too.
+	inner := invoiceWith(`<a xmlns="{value}"/>`)
+	for _, value := range []string{
+		"urn:x", nsCAC, "http://example/x?q=1#f", "/", "urn:x!#$'()*+,-.:;=@_~y", "urn:x%41y", "urn:x%2fy",
+		"urn:x[y", "urn:x]y", "http://[::1]/y",
+	} {
+		for _, xml := range []string{
+			rootStart + ` xmlns:p="` + value + `"/>`,
+			rootStart + ` xmlns:p="` + value + `"><p:a/></Invoice>`,
+			invoiceWith(`<a xmlns:p="` + value + `"/>`),
+			strings.ReplaceAll(inner, "{value}", value),
+		} {
+			if _, err := parse(xml); err != nil {
+				t.Fatalf("%q: %.160s: %v", value, xml, err)
+			}
+		}
+	}
+	// The cac namespace with a space or a line break at its end, as a broken document has it: PHP
+	// refuses the document, and so does the port, where the lines were read in none.
+	for _, value := range []string{nsCAC + " ", nsCAC + "&#10;", nsCAC + "&#32;", nsCAC[:len(nsCAC)-2] + "&#45;2 "} {
+		err := mustError(t, rootStart+` xmlns:cbc="`+nsCBC+`" xmlns:cac="`+value+`"><cac:InvoiceLine><cbc:ID>1</cbc:ID></cac:InvoiceLine></Invoice>`)
+		if !strings.HasPrefix(err.Error(), notAURI) {
+			t.Fatalf("%q: got %v", value, err)
+		}
+	}
+}
+
+// Two attributes may not have one name in one namespace, whatever prefixes write them: the namespace
+// recommendation forbids it, and PHP's parser refuses the document.
+func TestTwoAttributesMayNotHaveOneNameInOneNamespace(t *testing.T) {
+	twice := "ublinvoice: malformed XML: the document has two attributes with one name in one namespace, which XML forbids (byte "
+	for _, attributes := range []string{
+		`xmlns:p="u:x" xmlns:q="u:x" p:a="1" q:a="2"`,
+		`xmlns:p="u:x" xmlns:q="u:x" p:a="1" q:a="2" q:b="3"`,
+		`p:a="1" q:a="2" xmlns:p="u:x" xmlns:q="u:x"`,
+		`p:a="1" q:a="2" r:b="3" s:b="4" xmlns:p="u:x" xmlns:q="u:x" xmlns:r="u:y" xmlns:s="u:y"`,
+	} {
+		err := mustError(t, rootStart+" "+attributes+"/>")
+		if !strings.HasPrefix(err.Error(), twice) {
+			t.Fatalf("%s: got %v", attributes, err)
+		}
+	}
+	err := mustError(t, invoiceWith(`<cbc:ID xmlns:p="u:x" xmlns:q="u:x" p:a="1" q:a="2">INV-1</cbc:ID>`))
+	if !strings.HasPrefix(err.Error(), twice) {
+		t.Fatalf("got %v", err)
+	}
+	// Another name in one namespace, one name in two namespaces, and a name without a prefix,
+	// which is in no namespace.
+	for _, attributes := range []string{
+		`xmlns:p="u:x" xmlns:q="u:x" p:a="1" q:b="2"`,
+		`xmlns:p="u:x" xmlns:q="u:y" p:a="1" q:a="2"`,
+		`xmlns:p="u:x" p:a="1" a="2"`,
+		`xmlns:p="u:x" p:a="1" p:b="2"`,
+	} {
+		if _, err := parse(rootStart + " " + attributes + "/>"); err != nil {
+			t.Fatalf("%s: %v", attributes, err)
+		}
+	}
+}
+
 // The declaration has one shape: `version`, then `encoding`, then `standalone`, each with a quoted
 // value, and nothing else. Only XML 1.0 in UTF-8 is read.
 func TestTheXMLDeclarationHasOneShape(t *testing.T) {
@@ -744,6 +842,8 @@ func TestTheXMLDeclarationHasOneShape(t *testing.T) {
 		{`<?xml version="1.0" encoding="UTF-16"?>` + invoiceWith(""), unsupported, ""},
 		{`<?xml?>` + invoiceWith(""), malformed, "malformed XML declaration"},
 		{`<?xml version="1.0"encoding="utf-8"?>` + invoiceWith(""), malformed, "malformed XML declaration"},
+		// XML 1.0 requires the whitespace between the parts; libxml reads this one.
+		{`<?xml version="1.0" encoding="utf-8"standalone="yes"?>` + invoiceWith(""), malformed, "malformed XML declaration"},
 		{`<?xml version="1.0" foo="1"?>` + invoiceWith(""), malformed, "malformed XML declaration"},
 		{`<?xml version="1.0" standalone="yes" encoding="utf-8"?>` + invoiceWith(""), malformed, "malformed XML declaration"},
 		{`<?xml version="1.0" standalone="maybe"?>` + invoiceWith(""), malformed, "malformed XML declaration"},

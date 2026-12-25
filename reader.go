@@ -352,7 +352,8 @@ func checkXMLDeclaration(data []byte) error {
 		// encoding/xml reports where the declaration is not closed.
 		return nil
 	}
-	return checkDeclaration(string(head[5:end]), start)
+	// The error of a declaration names where the declaration ends, as the Rust port's does.
+	return checkDeclaration(string(head[5:end]), start+end+2)
 }
 
 // firstInvalidByte gives the offset of the first byte that is not UTF-8.
