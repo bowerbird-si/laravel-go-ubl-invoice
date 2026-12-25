@@ -464,7 +464,7 @@ type TaxTotal struct {
 	TaxSubTotals []*TaxSubTotal
 }
 
-// Validate checks that TaxAmount is set and finite, matching PHP TaxTotal::validate().
+// Validate checks that TaxAmount is set, matching PHP TaxTotal::validate().
 func (tt *TaxTotal) Validate() error {
 	if tt == nil || tt.TaxAmount == nil {
 		return validationErr("TaxAmount", "Missing taxtotal taxamount")

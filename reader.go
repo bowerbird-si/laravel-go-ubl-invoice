@@ -1,5 +1,5 @@
 // Provenance: ported from num-num/ubl-invoice v2.4.1 (MIT License). The reader takes untrusted XML: it
-// reads within limits and refuses what PHP's parser takes.
+// reads within limits and refuses what PHP's parser refuses.
 
 package ublinvoice
 

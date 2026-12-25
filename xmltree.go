@@ -117,7 +117,7 @@ type expandedName struct {
 	name      string
 }
 
-// treeReader builds the tree of a document within the limits, and refuses what PHP's parser takes.
+// treeReader builds the tree of a document within the limits, and refuses what PHP's parser refuses.
 type treeReader struct {
 	dec      *xml.Decoder
 	data     []byte

@@ -16,7 +16,10 @@ const (
 	NamespaceCAC = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
 )
 
-// XMLAttr represents a single XML attribute in deterministic order.
+// XMLAttr is one attribute of an element, in the order of its slice, as the second argument of a
+// setter in PHP gives them: TaxCategory.IDAttributes is what setId($id, $attributes) takes in PHP.
+// An attribute the schema does not declare on the element is refused, with the element and the
+// attribute in the error.
 type XMLAttr struct {
 	Name  string
 	Value string
