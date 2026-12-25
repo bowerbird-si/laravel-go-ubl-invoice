@@ -1,6 +1,12 @@
 package ublinvoice_test
 
-import ublinvoice "github.com/bowerbird-si/laravel-go-ubl-invoice"
+import (
+	"encoding/json"
+	"fmt"
+	"testing"
+
+	ublinvoice "github.com/bowerbird-si/laravel-go-ubl-invoice"
+)
 
 func allUNCL4461Constants() map[string]any {
 	return map[string]any{
@@ -480,5 +486,87 @@ func allVatExemptionConstants() map[string]any {
 		"VATEX_EU_IC":      ublinvoice.VatExemptionEUIC,
 		"VATEX_EU_O":       ublinvoice.VatExemptionEUO,
 		"VATEX_EU_J":       ublinvoice.VatExemptionEUJ,
+	}
+}
+
+// The constants of the code lists are those of the PHP package, by name and by value: the codelists
+// fixtures hold PHP's answers. The names here are the names of the PHP constants.
+func TestConformanceCodeLists(t *testing.T) {
+	codelists := map[string]map[string]any{
+		"Schema": {
+			"INVOICE":    "{" + ublinvoice.NamespaceInvoice + "}",
+			"CREDITNOTE": "{" + ublinvoice.NamespaceCreditNote + "}",
+			"DEBITNOTE":  "{" + ublinvoice.NamespaceDebitNote + "}",
+			"CBC":        "{" + ublinvoice.NamespaceCBC + "}",
+			"CAC":        "{" + ublinvoice.NamespaceCAC + "}",
+		},
+		"InvoiceTypeCode": {
+			"INVOICE":                  ublinvoice.InvoiceTypeInvoice,
+			"CREDIT_NOTE":              ublinvoice.InvoiceTypeCreditNote,
+			"DEBIT_NOTE":               ublinvoice.InvoiceTypeDebitNote,
+			"CORRECTED_INVOICE":        ublinvoice.InvoiceTypeCorrectedInvoice,
+			"ADVANCE_INVOICE":          ublinvoice.InvoiceTypeAdvanceInvoice,
+			"SELF_BILLING_INVOICE":     ublinvoice.InvoiceTypeSelfBillingInvoice,
+			"SELF_BILLING_CREDIT_NOTE": ublinvoice.InvoiceTypeSelfBillingCreditNote,
+		},
+		"UNCL5305": {
+			"UNCL5305":                    ublinvoice.UNCL5305SchemeID,
+			"VAT_REVERSE_CHARGE":          ublinvoice.UNCL5305VATReverseCharge,
+			"EXEMPT_FROM_TAX":             ublinvoice.UNCL5305ExemptFromTax,
+			"STANDARD_RATE":               ublinvoice.UNCL5305StandardRate,
+			"ZERO_RATED_GOODS":            ublinvoice.UNCL5305ZeroRatedGoods,
+			"FREE_EXPORT_ITEM":            ublinvoice.UNCL5305FreeExportItem,
+			"OUTSIDE_TAX_SCOPE":           ublinvoice.UNCL5305OutsideTaxScope,
+			"EEA_GOODS_AND_SERVICES":      ublinvoice.UNCL5305EEAGoodsAndServices,
+			"CANARY_ISLANDS_INDIRECT_TAX": ublinvoice.UNCL5305CanaryIslandsIndirectTax,
+			"CEUTA_AND_MELILLA":           ublinvoice.UNCL5305CeutaAndMelilla,
+			"TRANSFERRED_VAT_ITALY":       ublinvoice.UNCL5305TransferredVATItaly,
+		},
+		"UnitCode": {
+			"UNIT":             ublinvoice.UnitCodeUnit,
+			"PIECE":            ublinvoice.UnitCodePiece,
+			"ARE":              ublinvoice.UnitCodeAre,
+			"HECTARE":          ublinvoice.UnitCodeHectare,
+			"SQUARE_METRE":     ublinvoice.UnitCodeSquareMetre,
+			"SQUARE_KILOMETRE": ublinvoice.UnitCodeSquareKilometre,
+			"SQUARE_FOOT":      ublinvoice.UnitCodeSquareFoot,
+			"SQUARE_YARD":      ublinvoice.UnitCodeSquareYard,
+			"SQUARE_MILE":      ublinvoice.UnitCodeSquareMile,
+			"LITRE":            ublinvoice.UnitCodeLitre,
+			"SECOND":           ublinvoice.UnitCodeSecond,
+			"MINUTE":           ublinvoice.UnitCodeMinute,
+			"HOUR":             ublinvoice.UnitCodeHour,
+			"DAY":              ublinvoice.UnitCodeDay,
+			"MONTH":            ublinvoice.UnitCodeMonth,
+			"YEAR":             ublinvoice.UnitCodeYear,
+		},
+		"UNCL4461":         allUNCL4461Constants(),
+		"EASCode":          allEASConstants(),
+		"ICDCode":          allICDConstants(),
+		"VatExemptionCode": allVatExemptionConstants(),
+	}
+	cases := fixtureCases(t, "codelists")
+	if len(cases) != 8 {
+		t.Fatalf("%d cases, want 8", len(cases))
+	}
+	for _, c := range cases {
+		id, class := textOf(c["id"]), textOf(caseField(c, "input")["class"])
+		expected, _ := caseField(c, "expected")["constants"].(map[string]any)
+		actual := codelists[class]
+		if actual == nil || len(actual) != len(expected) {
+			t.Errorf("case %s: %d constants of %s here, %d in PHP", id, len(actual), class, len(expected))
+			continue
+		}
+		for name, want := range expected {
+			got, ok := actual[name]
+			if !ok {
+				t.Errorf("case %s: %s::%s is not a constant here", id, class, name)
+				continue
+			}
+			// A number keeps its digits in the fixture; a constant here is an int.
+			if number, isNumber := want.(json.Number); isNumber && fmt.Sprint(got) != number.String() || !isNumber && got != want {
+				t.Errorf("case %s: %s::%s is %v here and %v in PHP", id, class, name, got, want)
+			}
+		}
 	}
 }
