@@ -17,7 +17,8 @@ import (
 )
 
 const (
-	rootStart = `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"`
+	nsInvoice = "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+	rootStart = `<Invoice xmlns="` + nsInvoice + `"`
 	nsCBC     = "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"
 	nsCAC     = "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
 )
@@ -132,14 +133,20 @@ func TestEnforcesMaxAttributesPerElementLimit(t *testing.T) {
 }
 
 func TestEnforcesMaxTokenBytesLimit(t *testing.T) {
-	reader := ublinvoice.NewReader(ublinvoice.WithMaxTokenBytes(32))
+	// What the three declarations of the root of `invoiceWith` count as text: the name and the value
+	// of each.
+	declared := len("xmlns") + len(nsInvoice) + len("xmlns:cbc") + len(nsCBC) + len("xmlns:cac") + len(nsCAC)
+	reader := ublinvoice.NewReader(ublinvoice.WithMaxTokenBytes(declared + 32))
+	if _, err := reader.Parse([]byte(invoiceWith("<cbc:Note>" + strings.Repeat("A", 30) + "</cbc:Note>"))); err != nil {
+		t.Fatalf("the declarations and a short note are within the limit: %v", err)
+	}
 	xml := invoiceWith("<cbc:Note>" + strings.Repeat("A", 100) + "</cbc:Note>")
 	_, err := reader.Parse([]byte(xml))
 	if !errors.Is(err, ublinvoice.ErrTokenTooLarge) {
 		t.Fatalf("got %v", err)
 	}
 	// The attributes of one element count too, and a comment is no text.
-	reader = ublinvoice.NewReader(ublinvoice.WithMaxTokenBytes(40))
+	reader = ublinvoice.NewReader(ublinvoice.WithMaxTokenBytes(declared + 40))
 	if _, err := reader.Parse([]byte(invoiceWith("<!-- " + strings.Repeat("A", 100) + " --><cbc:Note/>"))); err != nil {
 		t.Fatalf("a comment is no text: %v", err)
 	}
@@ -610,7 +617,7 @@ func TestByteOrderMarkBeforeTheDeclarationIsRead(t *testing.T) {
 }
 
 // Names: a prefix and a local part that are both names, with no colon in either. The prefix xmlns
-// is reserved, and a declaration with an empty value takes its prefix out of scope.
+// is reserved, and a declaration `xmlns:p=""` is refused, as PHP's parser refuses it.
 func TestNamesAndNamespacePrefixes(t *testing.T) {
 	for _, xml := range []string{
 		rootStart + "/>",
@@ -628,8 +635,14 @@ func TestNamesAndNamespacePrefixes(t *testing.T) {
 		invoiceWith(`<p:ID xmlns:p="` + nsCBC + `" xmlns:q="` + nsCBC + `" q:x="1"/>`),
 		// The prefix is declared again on an inner element, and leaves that scope with it.
 		invoiceWith(`<p:ID xmlns:p="` + nsCBC + `"><p:Name xmlns:p="urn:x"/></p:ID><p:Other xmlns:p="urn:y"/>`),
-		// Undeclared where it is not used, declared again inside.
-		invoiceWith(`<a xmlns:p="urn:p" xmlns=""><b xmlns:p=""/><c xmlns:p="urn:p"><p:x/></c></a>`),
+		// The default namespace taken away where nothing is in it, declared again inside.
+		invoiceWith(`<a xmlns:p="urn:p" xmlns=""><b xmlns=""/><c xmlns:p="urn:p"><p:x/></c></a>`),
+		// The declarations of an element are in scope over its whole start tag: an attribute may come
+		// before the declaration of its prefix, as libxml and expat read it.
+		rootStart + ` a:b="1" a:c="2" xmlns:a="u"/>`,
+		rootStart + ` a="1" a:b="2" xmlns:a="u"/>`,
+		invoiceWith(`<a p:x="1" xmlns:p="urn:p"/>`),
+		invoiceWith(`<a p:x="1" q:y="2" xmlns:q="urn:q" xmlns:p="urn:p"/>`),
 	} {
 		if _, err := parse(xml); err != nil {
 			t.Fatalf("%.120s: %v", xml, err)
@@ -650,10 +663,20 @@ func TestNamesAndNamespacePrefixes(t *testing.T) {
 		{`<Invoice xmlns="http://www.w3.org/2000/xmlns/"/>`, "the document declares a namespace prefix or name that is reserved"},
 		{rootStart + "><xmlns:a/></Invoice>", "the namespace prefix xmlns, which is reserved"},
 		{rootStart + ` xmlns:a="u"><a:b xmlns="http://www.w3.org/2000/xmlns/"/></Invoice>`, "the document declares a namespace prefix or name that is reserved"},
-		{rootStart + ` xmlns:p=""><p:b/></Invoice>`, "a namespace prefix that is not declared"},
-		{rootStart + ` xmlns:p="u"><p:b><p:c xmlns:p=""/></p:b></Invoice>`, "a namespace prefix that is not declared"},
-		{rootStart + ` xmlns:p="u"><a xmlns:p="" p:x="1"/></Invoice>`, "a namespace prefix that is not declared"},
+		// A prefix declared to no namespace, used or not.
+		{rootStart + ` xmlns:p=""/>`, "an empty namespace name"},
+		{rootStart + ` xmlns:p="" xmlns:q="urn:q"/>`, "an empty namespace name"},
+		{invoiceWith(`<a xmlns:p=""/>`), "an empty namespace name"},
+		{rootStart + ` xmlns:p=""><p:b/></Invoice>`, "an empty namespace name"},
+		{rootStart + ` xmlns:p="urn:p"><a xmlns:p=""/></Invoice>`, "an empty namespace name"},
+		{rootStart + ` xmlns:p="u"><p:b><p:c xmlns:p=""/></p:b></Invoice>`, "an empty namespace name"},
+		{rootStart + ` xmlns:p="u"><a xmlns:p="" p:x="1"/></Invoice>`, "an empty namespace name"},
 		{rootStart + ` xmlns:p="u" p:x="1" xmlns:p=""/>`, "malformed attribute: two attributes with one name"},
+		// Only the declarations of the element itself count for its attributes.
+		{rootStart + `><a xmlns:p="urn:p"/><a p:x="1"/></Invoice>`, "a namespace prefix that is not declared"},
+		{invoiceWith(`<a p:x="1"><b xmlns:p="urn:p"/></a>`), "a namespace prefix that is not declared"},
+		{invoiceWith(`<a p:x="1" q:y="2" xmlns:p="urn:p"/>`), "a namespace prefix that is not declared"},
+		{rootStart + ` a:b="1" xmlns:c="urn:x"/>`, "a namespace prefix that is not declared"},
 		{rootStart + ` p:x="1"/>`, "a namespace prefix that is not declared"},
 		{rootStart + `><a:b/></Invoice>`, "a namespace prefix that is not declared"},
 		{rootStart + ` xmlns:p="u" xmlns:p="v"/>`, "malformed attribute: two attributes with one name"},
@@ -668,6 +691,27 @@ func TestNamesAndNamespacePrefixes(t *testing.T) {
 		if !strings.Contains(err.Error(), c.reason) {
 			t.Fatalf("%.120s: got %v, want %q", c.xml, err, c.reason)
 		}
+	}
+}
+
+// The name and the value of a namespace declaration are text of the document: they count towards
+// the limit on text like every attribute. Without that, a long namespace name was read for free.
+func TestANamespaceDeclarationCountsTowardsTheTextLimit(t *testing.T) {
+	const head = `<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cbc="` + nsCBC + `" xmlns:cac="` + nsCAC + `"`
+	limit := ublinvoice.Limits{MaxTokenBytes: 1_024}
+	short := ublinvoice.Limits{MaxTokenBytes: 2_400}
+	declaration := ` xmlns:p="` + strings.Repeat("a", 2_000) + `"`
+	if _, err := ublinvoice.NewReader(ublinvoice.WithLimits(short)).Parse([]byte(head + declaration + "/>")); err != nil {
+		t.Fatalf("the declaration is less text than the limit allows: %v", err)
+	}
+	_, err := ublinvoice.NewReader(ublinvoice.WithLimits(limit)).Parse([]byte(head + declaration + "/>"))
+	if !errors.Is(err, ublinvoice.ErrTokenTooLarge) || !strings.Contains(err.Error(), "more than 1024 bytes of text") {
+		t.Fatalf("the declaration is more text than the limit allows: got %v", err)
+	}
+	// The same for the default namespace, and for the name of the prefix.
+	_, err = ublinvoice.NewReader(ublinvoice.WithLimits(limit)).Parse([]byte(`<Invoice xmlns="` + strings.Repeat("a", 2_000) + `"/>`))
+	if !errors.Is(err, ublinvoice.ErrTokenTooLarge) {
+		t.Fatalf("the default namespace is more text than the limit allows: got %v", err)
 	}
 }
 

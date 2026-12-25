@@ -149,6 +149,7 @@ const (
 	reasonUndeclaredPrefix       = "the document uses a namespace prefix that is not declared"
 	reasonReservedPrefix         = "the document declares a namespace prefix or name that is reserved"
 	reasonReservedPrefixInUse    = "the document uses the namespace prefix xmlns, which is reserved"
+	reasonEmptyNamespace         = "the document declares a namespace prefix with an empty namespace name, which XML forbids"
 	reasonReservedTarget         = "a processing instruction has the reserved target xml, in another case"
 	reasonNotAName               = "the document has a name that is not an XML name"
 	reasonOutsideRoot            = "the document has content outside the root element"
@@ -578,7 +579,19 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 			prefix != "" && prefix != "xml" && a.Value == xmlNamespace:
 			return nil, r.parseError(reasonReservedPrefix)
 		}
-		// A prefixed declaration with an empty value takes the prefix out of scope.
+		// A prefix is not declared to no namespace. PHP's parser refuses it ("Empty XML namespace is
+		// not allowed"), whether or not anything uses the prefix; `xmlns=""` takes the default
+		// namespace away, as XML 1.0 says.
+		if prefix != "" && a.Value == "" {
+			return nil, r.parseError(reasonEmptyNamespace)
+		}
+		// The name and the value of a declaration are text of the document: they count towards the
+		// limit on text like every attribute, so a long namespace name cannot be read for free.
+		r.textBytes += len(a.Name.Space) + len(a.Name.Local) + len(a.Value)
+		if int64(r.textBytes) > int64(r.limits.MaxTokenBytes) {
+			return nil, fmt.Errorf("%w: more than %d bytes of text", ErrTokenTooLarge, r.limits.MaxTokenBytes)
+		}
+		// The value is one string, which every element in the namespace shares.
 		r.bindings = append(r.bindings, nsBinding{prefix: prefix, uri: a.Value})
 	}
 	r.openDeclarations = append(r.openDeclarations, declared)
@@ -646,10 +659,6 @@ func isQName(prefix, local string) bool {
 func (r *treeReader) lookup(prefix string) (string, bool) {
 	for i := len(r.bindings) - 1; i >= 0; i-- {
 		if r.bindings[i].prefix == prefix {
-			if prefix != "" && r.bindings[i].uri == "" {
-				// Undeclared by `xmlns:prefix=""`.
-				return "", false
-			}
 			return r.bindings[i].uri, true
 		}
 	}
