@@ -63,7 +63,7 @@ Where the schema has an element once and a document has it more than once, the r
 
 | Message | Cause | Change |
 | --- | --- | --- |
-| `ublinvoice: file path attachments are disabled` | `Attachment.FilePath` is set while file attachments are off: the default in the Laravel adapter | Put the bytes into `Attachment.Base64Content`, or set `Config.AllowFileAttachments` for paths you control |
-| `ublinvoice: validation error (FilePath): Attachment at filePath does not exist` | `Validate()` finds no file at the path of the attachment | Check the path, or put the bytes into `Base64Content` |
+| `ublinvoice: file path attachments are disabled` | `Attachment.FilePath` is set while file attachments are off (`WithAllowFileAttachments(false)`, or `Config.AllowFileAttachments` left false in the Laravel adapter) | Put the bytes into `Attachment.Base64Content`, or set `Config.AllowFileAttachments` for paths you control |
+| `ublinvoice: validation error (FilePath): Attachment at filePath does not exist` | The generator calls `Attachment.Validate()`, which finds no file at the path of the attachment | Check the path, or put the bytes into `Base64Content` |
 | `ublinvoice: attachment exceeds maximum byte limit: …` | The file is larger than `MaxAttachmentBytes` | Raise `MaxAttachmentBytes`, or embed a smaller file |
 | `ublinvoice: attachment I/O error: …` | The file passed `Validate()` but could not be opened or read after that | Check that the application may read the file |

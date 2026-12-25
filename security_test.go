@@ -1165,3 +1165,47 @@ func TestTypedValuesNameTheElementAndNotTheText(t *testing.T) {
 		}
 	}
 }
+
+// A `Limits` with one field set keeps the other defaults, and so does the option of one field: a field
+// that is zero or negative takes the default, filled in once when the reader is made.
+func TestLimitsWithOneFieldSetKeepTheOtherDefaults(t *testing.T) {
+	defaults := ublinvoice.DefaultLimits()
+	fields := []struct {
+		name        string
+		set         func(l *ublinvoice.Limits, n int)
+		get         func(l ublinvoice.Limits) int
+		optionValue int
+		option      func(n int) ublinvoice.ReaderOption
+	}{
+		{"MaxBytes", func(l *ublinvoice.Limits, n int) { l.MaxBytes = int64(n) }, func(l ublinvoice.Limits) int { return int(l.MaxBytes) },
+			4096, func(n int) ublinvoice.ReaderOption { return ublinvoice.WithMaxBytes(int64(n)) }},
+		{"MaxDepth", func(l *ublinvoice.Limits, n int) { l.MaxDepth = n }, func(l ublinvoice.Limits) int { return l.MaxDepth },
+			8, ublinvoice.WithMaxDepth},
+		{"MaxElements", func(l *ublinvoice.Limits, n int) { l.MaxElements = n }, func(l ublinvoice.Limits) int { return l.MaxElements },
+			50, ublinvoice.WithMaxElements},
+		{"MaxAttributes", func(l *ublinvoice.Limits, n int) { l.MaxAttributes = n }, func(l ublinvoice.Limits) int { return l.MaxAttributes },
+			3, ublinvoice.WithMaxAttributes},
+		{"MaxTokenBytes", func(l *ublinvoice.Limits, n int) { l.MaxTokenBytes = n }, func(l ublinvoice.Limits) int { return l.MaxTokenBytes },
+			512, ublinvoice.WithMaxTokenBytes},
+	}
+	for _, f := range fields {
+		for _, n := range []int{0, -1} {
+			limits := ublinvoice.Limits{}
+			f.set(&limits, n)
+			if got := ublinvoice.NewReader(ublinvoice.WithLimits(limits)).Limits(); got != defaults {
+				t.Errorf("%s = %d: the limits are %+v, want the defaults %+v", f.name, n, got, defaults)
+			}
+		}
+		limits, want := ublinvoice.Limits{}, defaults
+		f.set(&limits, 100)
+		f.set(&want, 100)
+		if got := ublinvoice.NewReader(ublinvoice.WithLimits(limits)).Limits(); got != want {
+			t.Errorf("Limits with %s = 100: got %+v, want %+v", f.name, got, want)
+		}
+		want = defaults
+		f.set(&want, f.optionValue)
+		if got := ublinvoice.NewReader(f.option(f.optionValue)).Limits(); got != want {
+			t.Errorf("the option of %s = %d: got %+v, want %+v", f.name, f.optionValue, got, want)
+		}
+	}
+}

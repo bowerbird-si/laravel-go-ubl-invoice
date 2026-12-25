@@ -481,3 +481,22 @@ func TestRegisterInLaravelSnippet(t *testing.T) {
 		t.Fatalf("the configuration of the service: %+v, %v", service.Config(), err)
 	}
 }
+
+// A `Config` with one limit set keeps the other limits, and a negative limit is refused.
+func TestConfigWithOneLimitKeepsTheOtherLimits(t *testing.T) {
+	config := laravelublinvoice.DefaultConfig()
+	config.Limits = ublinvoice.Limits{MaxDepth: 32}
+	service, err := laravelublinvoice.NewService(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ublinvoice.DefaultLimits()
+	want.MaxDepth = 32
+	if got := service.Reader().Limits(); got != want {
+		t.Fatalf("the service reads with %+v, want %+v", got, want)
+	}
+	config.Limits = ublinvoice.Limits{MaxElements: -1}
+	if err := config.Validate(); !errors.Is(err, ublinvoice.ErrValidation) {
+		t.Fatalf("a negative limit: got %v", err)
+	}
+}
