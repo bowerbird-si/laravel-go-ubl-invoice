@@ -306,7 +306,8 @@ func parseDocument(data []byte, limits Limits) (*Document, error) {
 		}
 		return &Document{Kind: DocumentCreditNote, CreditNote: header.creditNote(notes)}, nil
 	case root.space == NamespaceDebitNote && root.local == "DebitNote":
-		header, err := decodeHeader(root, "DebitNoteTypeCode")
+		// The UBL 2.1 schema of a debit note has no type code.
+		header, err := decodeHeader(root, "")
 		if err != nil {
 			return nil, err
 		}
@@ -338,21 +339,21 @@ func parseDocument(data []byte, limits Limits) (*Document, error) {
 // checkXMLDeclaration reads the XML declaration before encoding/xml does: that refuses another
 // version or encoding with an error of its own, and says which of the two the document has.
 func checkXMLDeclaration(data []byte) error {
-	if bytes.HasPrefix(data, utf8BOM) {
-		data = data[len(utf8BOM):]
+	head := data
+	if bytes.HasPrefix(head, utf8BOM) {
+		head = head[len(utf8BOM):]
 	}
-	if len(data) < 6 || !strings.EqualFold(string(data[:5]), "<?xml") || !isXMLSpace(data[5]) {
+	if len(head) < 6 || !strings.EqualFold(string(head[:5]), "<?xml") || strings.IndexByte(xmlSpace, head[5]) < 0 {
 		return nil
 	}
-	end := bytes.Index(data, []byte("?>"))
+	start := len(data) - len(head)
+	end := bytes.Index(head, []byte("?>"))
 	if end < 0 {
 		// encoding/xml reports where the declaration is not closed.
 		return nil
 	}
-	return checkDeclaration(string(data[5:end]))
+	return checkDeclaration(string(head[5:end]), start)
 }
-
-func isXMLSpace(b byte) bool { return b == ' ' || b == '\t' || b == '\r' || b == '\n' }
 
 // firstInvalidByte gives the offset of the first byte that is not UTF-8.
 func firstInvalidByte(data []byte) int {
@@ -458,7 +459,7 @@ func attrsOf(n *xmlNode) []XMLAttr {
 }
 
 // decodeHeader reads the elements the three kinds of document have in common; typeCodeTag names the
-// element with the type code of the kind.
+// element with the type code of the kind, which a debit note does not have.
 func decodeHeader(root *xmlNode, typeCodeTag string) (docHeader, error) {
 	h := docHeader{}
 	var err error
@@ -478,8 +479,10 @@ func decodeHeader(root *xmlNode, typeCodeTag string) (docHeader, error) {
 	if h.dueDate, err = dateField(root, "DueDate"); err != nil {
 		return h, err
 	}
-	if h.typeCode, err = integerField(root, typeCodeTag); err != nil {
-		return h, err
+	if typeCodeTag != "" {
+		if h.typeCode, err = integerField(root, typeCodeTag); err != nil {
+			return h, err
+		}
 	}
 	h.note = root.childText(NamespaceCBC, "Note")
 	if h.taxPointDate, err = dateField(root, "TaxPointDate"); err != nil {

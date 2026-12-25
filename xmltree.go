@@ -30,6 +30,8 @@ type xmlNode struct {
 	attrs    []XMLAttr
 	text     string
 	hasText  bool
+	// buf holds the text while the element is open.
+	buf      []byte
 	children []*xmlNode
 }
 
@@ -123,6 +125,14 @@ func newTreeReader(data []byte, limits Limits) *treeReader {
 	dec.Strict = true
 	// Only the five entities of XML are known: any other reference is an error.
 	dec.Entity = map[string]string{}
+	// libxml, which PHP reads with, takes `utf8` for UTF-8. encoding/xml asks its reader for every
+	// encoding but `utf-8`: this one gives it the same bytes, and refuses all others.
+	dec.CharsetReader = func(charset string, input io.Reader) (io.Reader, error) {
+		if strings.EqualFold(charset, "utf8") {
+			return input, nil
+		}
+		return nil, errors.New("only UTF-8 is read")
+	}
 	return &treeReader{
 		dec:      dec,
 		data:     data,
@@ -136,36 +146,55 @@ func (r *treeReader) parseError(reason string) error {
 }
 
 const (
-	reasonUndeclaredPrefix = "the document uses a namespace prefix that is not declared"
-	reasonReservedPrefix   = "the document binds a reserved namespace prefix"
-	reasonOutsideRoot      = "the document has content outside the root element"
-	reasonForbiddenChar    = "the document holds a character that XML 1.0 does not allow"
-	reasonUnknownEntity    = "the document holds a reference to an entity that is not defined"
-	reasonInvalidReference = "the document holds a character reference that is not valid"
-	reasonNotUTF8          = "the input is not UTF-8 text"
-	reasonCDataEnd         = "`]]>` in character data is not well-formed XML"
+	reasonUndeclaredPrefix       = "the document uses a namespace prefix that is not declared"
+	reasonReservedPrefix         = "the document declares a namespace prefix or name that is reserved"
+	reasonReservedPrefixInUse    = "the document uses the namespace prefix xmlns, which is reserved"
+	reasonReservedTarget         = "a processing instruction has the reserved target xml, in another case"
+	reasonNotAName               = "the document has a name that is not an XML name"
+	reasonOutsideRoot            = "the document has content outside the root element"
+	reasonForbiddenChar          = "the document holds a character that XML 1.0 does not allow"
+	reasonUnknownEntity          = "the document holds a reference to an entity that is not defined"
+	reasonInvalidReference       = "the document holds a character reference that is not valid"
+	reasonNotUTF8                = "the input is not UTF-8 text"
+	reasonCDataEnd               = "`]]>` in character data is not well-formed XML"
+	reasonMalformedAttribute     = "malformed attribute"
+	reasonLtInAttribute          = "an attribute value with a < in it"
+	reasonMalformedComment       = "a comment with a -- in it, or a <!- that opens none"
+	reasonMalformedDeclaration   = "malformed XML declaration"
+	reasonUnsupportedDeclaration = "only XML 1.0 in UTF-8 is read"
+	reasonIllFormed              = "ill-formed XML"
 )
 
 // read gives the root of the document.
 func (r *treeReader) read() (*xmlNode, error) {
 	var stack []*xmlNode
+	// The character data since the last comment, instruction or tag, held once and appended to the
+	// element in one piece: a string that grows with every piece would make an element with many
+	// comments in its text take quadratic time.
 	var pending []byte
 	var root *xmlNode
 	flush := func() error {
 		if len(pending) == 0 {
 			return nil
 		}
-		defer func() { pending = pending[:0] }()
-		if len(bytes.TrimSpace(pending)) == 0 {
+		kept := len(bytes.TrimSpace(pending)) > 0
+		if len(stack) == 0 {
+			if kept {
+				return r.parseError(reasonOutsideRoot)
+			}
 			r.textBytes -= len(pending)
+			pending = pending[:0]
 			return nil
 		}
-		if len(stack) == 0 {
-			return r.parseError(reasonOutsideRoot)
+		if !kept {
+			// Whitespace only is no text, as PHP's parser reads it.
+			r.textBytes -= len(pending)
+		} else {
+			top := stack[len(stack)-1]
+			top.buf = append(top.buf, pending...)
+			top.hasText = true
 		}
-		top := stack[len(stack)-1]
-		top.text += string(pending)
-		top.hasText = true
+		pending = pending[:0]
 		return nil
 	}
 	hold := func(text []byte, offset int64) error {
@@ -197,6 +226,16 @@ func (r *treeReader) read() (*xmlNode, error) {
 			return nil, r.decoderError(err, len(stack) > 0)
 		}
 		offset := r.dec.InputOffset()
+		if text, isText := tok.(xml.CharData); isText && !r.seenToken && bytes.HasPrefix(text, utf8BOM) {
+			// The byte order mark at the start of the document is no content and no token: the
+			// declaration after it still comes first.
+			if rest := text[len(utf8BOM):]; len(rest) > 0 {
+				if err := hold(rest, offset); err != nil {
+					return nil, err
+				}
+			}
+			continue
+		}
 		first := !r.seenToken
 		r.seenToken = true
 		switch t := tok.(type) {
@@ -204,14 +243,15 @@ func (r *treeReader) read() (*xmlNode, error) {
 			if err := flush(); err != nil {
 				return nil, err
 			}
-			if strings.EqualFold(t.Target, "xml") {
+			if t.Target == "xml" || strings.EqualFold(t.Target, "xml") {
+				if t.Target != "xml" {
+					// The name xml, in any other case, is reserved for the declaration.
+					return nil, r.parseError(reasonReservedTarget)
+				}
 				if !first {
 					return nil, r.parseError("an XML declaration must come first in the document")
 				}
-				if t.Target != "xml" {
-					return nil, r.parseError(reasonReservedPrefix)
-				}
-				if err := checkDeclaration(string(t.Inst)); err != nil {
+				if err := checkDeclaration(string(t.Inst), bytes.Index(r.data, []byte("<?xml"))); err != nil {
 					return nil, err
 				}
 			} else if !isXMLCharacterData(string(t.Inst)) {
@@ -255,6 +295,8 @@ func (r *treeReader) read() (*xmlNode, error) {
 			if top.rawSpace != t.Name.Space || top.local != t.Name.Local {
 				return nil, r.parseError("the document has a closing tag that does not match its opening tag")
 			}
+			top.text = string(top.buf)
+			top.buf = nil
 			stack = stack[:len(stack)-1]
 			declared := r.openDeclarations[len(r.openDeclarations)-1]
 			r.openDeclarations = r.openDeclarations[:len(r.openDeclarations)-1]
@@ -277,50 +319,91 @@ func (r *treeReader) read() (*xmlNode, error) {
 	return root, nil
 }
 
-// checkDeclaration reads an XML declaration: only XML 1.0 in UTF-8 is read.
-func checkDeclaration(inst string) error {
-	rest := strings.TrimLeft(inst, " \t\r\n")
-	version, encoding, ok := "", "", false
-	for rest != "" {
-		nameEnd := strings.IndexAny(rest, "= \t\r\n")
-		if nameEnd <= 0 {
-			ok = true
-			break
+// checkDeclaration reads the text of an XML declaration, which starts at `start`:
+//
+//	<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+//
+// in that order, each part with a quoted value, and nothing else. Another version or encoding than
+// XML 1.0 in UTF-8 is refused with its own error; a declaration that is not of this shape is
+// malformed.
+func checkDeclaration(inst string, start int) error {
+	malformed := fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonMalformedDeclaration, max(start, 0))
+	unsupported := fmt.Errorf("%w: %s (byte %d)", ErrUnsupportedXMLDeclaration, reasonUnsupportedDeclaration, max(start, 0))
+	rest := strings.TrimLeft(inst, xmlSpace)
+	// value reads `= "value"` after a part's name, and gives what is left.
+	value := func(afterName string) (string, string, bool) {
+		rest := strings.TrimLeft(afterName, xmlSpace)
+		if !strings.HasPrefix(rest, "=") {
+			return "", "", false
 		}
-		name, after := rest[:nameEnd], rest[nameEnd:]
-		after = strings.TrimLeft(after, " \t\r\n")
-		if !strings.HasPrefix(after, "=") {
-			ok = true
-			break
+		rest = strings.TrimLeft(rest[1:], xmlSpace)
+		if rest == "" || (rest[0] != '"' && rest[0] != '\'') {
+			return "", "", false
 		}
-		after = strings.TrimLeft(after[1:], " \t\r\n")
-		if after == "" || (after[0] != '"' && after[0] != '\'') {
-			return fmt.Errorf("%w: malformed XML declaration", ErrMalformedXML)
-		}
-		end := strings.IndexByte(after[1:], after[0])
+		end := strings.IndexByte(rest[1:], rest[0])
 		if end < 0 {
-			return fmt.Errorf("%w: malformed XML declaration", ErrMalformedXML)
+			return "", "", false
 		}
-		value, afterValue := after[1:1+end], after[2+end:]
-		switch name {
-		case "version":
-			version = value
-		case "encoding":
-			encoding = value
+		return rest[1 : 1+end], rest[2+end:], true
+	}
+	// part reads `name` followed by a value, when the text starts with it.
+	part := func(name string) (string, bool) {
+		if !strings.HasPrefix(rest, name) {
+			return "", false
 		}
-		rest = strings.TrimLeft(afterValue, " \t\r\n")
+		quoted, after, ok := value(rest[len(name):])
+		if !ok {
+			return "", false
+		}
+		rest = after
+		return quoted, true
 	}
-	if !ok && rest != "" {
-		return fmt.Errorf("%w: malformed XML declaration", ErrMalformedXML)
+	version, ok := part("version")
+	if !ok {
+		return malformed
 	}
-	unsupported := fmt.Errorf("%w: only XML 1.0 in UTF-8 is read", ErrUnsupportedXMLDeclaration)
+	rest = strings.TrimLeft(rest, xmlSpace)
+	if strings.HasPrefix(rest, "encoding") {
+		encoding, ok := part("encoding")
+		if !ok || !isEncodingName(encoding) {
+			return malformed
+		}
+		if !strings.EqualFold(encoding, "utf-8") && !strings.EqualFold(encoding, "utf8") {
+			return unsupported
+		}
+		rest = strings.TrimLeft(rest, xmlSpace)
+	}
+	if strings.HasPrefix(rest, "standalone") {
+		standalone, ok := part("standalone")
+		if !ok || (standalone != "yes" && standalone != "no") {
+			return malformed
+		}
+		rest = strings.TrimLeft(rest, xmlSpace)
+	}
+	if rest != "" {
+		return malformed
+	}
 	if version != "1.0" {
 		return unsupported
 	}
-	if encoding != "" && !strings.EqualFold(encoding, "utf-8") && !strings.EqualFold(encoding, "utf8") {
-		return unsupported
-	}
 	return nil
+}
+
+// xmlSpace is the whitespace of XML.
+const xmlSpace = " \t\r\n"
+
+// isEncodingName reports whether a text is an encoding name as the declaration writes it: a letter,
+// then letters, digits, dots, underscores and dashes.
+func isEncodingName(name string) bool {
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		letter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+		if letter || i > 0 && (c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-') {
+			continue
+		}
+		return false
+	}
+	return name != ""
 }
 
 // start checks an opening or self-closing tag against the limits, binds its namespace declarations
@@ -333,10 +416,17 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 	if depth >= r.limits.MaxDepth {
 		return nil, fmt.Errorf("%w: depth exceeds %d (byte %d)", ErrDepthLimitExceeded, r.limits.MaxDepth, offset)
 	}
+	// Every name is an XML name before anything is looked up in it.
+	if !isQName(t.Name.Space, t.Name.Local) {
+		return nil, r.parseError(reasonNotAName)
+	}
 	// The declarations of the element are counted before any name is looked up among them.
 	declared := 0
 	seen := make(map[xml.Name]struct{}, len(t.Attr))
 	for _, a := range t.Attr {
+		if !isQName(a.Name.Space, a.Name.Local) {
+			return nil, r.parseError(reasonNotAName)
+		}
 		if _, twice := seen[a.Name]; twice {
 			return nil, r.parseError("malformed attribute: two attributes with one name")
 		}
@@ -352,16 +442,21 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 		return nil, fmt.Errorf("%w: more than %d attributes on one element (byte %d)", ErrAttributeLimitExceeded, r.limits.MaxAttributes, offset)
 	}
 	for _, a := range t.Attr {
-		if isDeclaration(a) {
-			prefix := a.Name.Local
-			if a.Name.Space == "" {
-				prefix = ""
-			}
-			if prefix == "xmlns" || (strings.EqualFold(prefix, "xml") && (prefix != "xml" || a.Value != xmlNamespace)) {
-				return nil, r.parseError(reasonReservedPrefix)
-			}
-			r.bindings = append(r.bindings, nsBinding{prefix: prefix, uri: a.Value})
+		if !isDeclaration(a) {
+			continue
 		}
+		prefix := a.Name.Local
+		if a.Name.Space == "" {
+			prefix = ""
+		}
+		switch {
+		case prefix == "xmlns" || a.Value == xmlnsNamespace,
+			prefix == "xml" && a.Value != xmlNamespace,
+			prefix != "" && prefix != "xml" && a.Value == xmlNamespace:
+			return nil, r.parseError(reasonReservedPrefix)
+		}
+		// A prefixed declaration with an empty value takes the prefix out of scope.
+		r.bindings = append(r.bindings, nsBinding{prefix: prefix, uri: a.Value})
 	}
 	r.openDeclarations = append(r.openDeclarations, declared)
 
@@ -378,11 +473,12 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 		if a.Name.Space != "" {
 			// An attribute with a prefix is in a namespace. PHP keeps those under a name no model
 			// reads, so they are dropped here; a prefix that is not declared is an error.
-			uri, ok := r.lookup(a.Name.Space)
-			if !ok {
+			if _, ok := r.lookup(a.Name.Space); !ok {
 				return nil, r.parseError(reasonUndeclaredPrefix)
 			}
-			_ = uri
+			if a.Name.Space == "xmlns" {
+				return nil, r.parseError(reasonReservedPrefixInUse)
+			}
 			continue
 		}
 		if !utf8.ValidString(a.Value) {
@@ -400,13 +496,37 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 	return node, nil
 }
 
+// xmlnsNamespace is the namespace name that no prefix and no default namespace may be bound to.
+const xmlnsNamespace = "http://www.w3.org/2000/xmlns/"
+
 func isDeclaration(a xml.Attr) bool {
 	return a.Name.Space == "xmlns" || (a.Name.Space == "" && a.Name.Local == "xmlns")
+}
+
+// isQName reports whether a name as encoding/xml splits it is an XML name: a prefix and a local
+// part that are both names, with no colon in either. `a:`, `:a` and `xmlns:` come out of
+// encoding/xml with the colon still in the local part.
+func isQName(prefix, local string) bool {
+	if strings.ContainsRune(local, ':') || local == "" {
+		return false
+	}
+	if strings.ContainsRune(prefix, ':') {
+		return false
+	}
+	first := local[0]
+	if first >= 0x80 {
+		return utf8.ValidString(local)
+	}
+	return first == '_' || first >= 'a' && first <= 'z' || first >= 'A' && first <= 'Z'
 }
 
 func (r *treeReader) lookup(prefix string) (string, bool) {
 	for i := len(r.bindings) - 1; i >= 0; i-- {
 		if r.bindings[i].prefix == prefix {
+			if prefix != "" && r.bindings[i].uri == "" {
+				// Undeclared by `xmlns:prefix=""`.
+				return "", false
+			}
 			return r.bindings[i].uri, true
 		}
 	}
@@ -421,7 +541,7 @@ func (r *treeReader) resolveName(name xml.Name, offset int64) (string, error) {
 		uri, _ := r.lookup("")
 		return uri, nil
 	case "xmlns":
-		return "", r.parseError(reasonReservedPrefix)
+		return "", r.parseError(reasonReservedPrefixInUse)
 	}
 	uri, ok := r.lookup(name.Space)
 	if !ok {
@@ -430,35 +550,81 @@ func (r *treeReader) resolveName(name xml.Name, offset int64) (string, error) {
 	return uri, nil
 }
 
-// decoderError turns an error of encoding/xml into one with a fixed reason and the byte offset. The
-// text of the parser's own error names an entity or an element of the document, so it is not repeated.
+// decoderError gives the port's error for one of encoding/xml. The message of encoding/xml is read
+// for what went wrong only: it repeats text of the document, which the port's errors never do.
 func (r *treeReader) decoderError(err error, insideElement bool) error {
 	message := err.Error()
 	offset := r.dec.InputOffset()
+	reason := reasonIllFormed
+	entity := ""
 	switch {
 	case strings.Contains(message, "unescaped ]]>"):
 		return fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonCDataEnd, offset)
 	case strings.Contains(message, "invalid UTF-8"):
 		return fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonNotUTF8, offset)
+	case strings.Contains(message, "illegal character code"):
+		reason = reasonForbiddenChar
 	case strings.Contains(message, "character entity"):
-		// The reference that failed ends before the offset; its name says which of the two it is.
-		reason := "malformed XML"
-		if start, name, ok := failedReference(r.data, int(offset)); ok {
-			reason = reasonUnknownEntity
-			if strings.HasPrefix(name, "#") {
-				reason = reasonInvalidReference
-			}
-			offset = int64(start)
-		}
-		return fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reason, offset)
+		entity = message[strings.LastIndex(message, "character entity")+len("character entity "):]
+	case strings.Contains(message, "not allowed in comments"), strings.Contains(message, "not part of <!--"):
+		reason = reasonMalformedComment
+	case strings.Contains(message, "< inside quoted string"):
+		reason = reasonLtInAttribute
+	case strings.Contains(message, "attribute name without ="), strings.Contains(message, "unquoted or missing attribute value"):
+		reason = reasonMalformedAttribute
+	case strings.Contains(message, "invalid XML name"), strings.Contains(message, "attribute name in element"),
+		strings.Contains(message, "element name after"), strings.Contains(message, "target name after <?"):
+		reason = reasonNotAName
 	case strings.Contains(message, "unexpected EOF"):
 		if insideElement {
 			return fmt.Errorf("%w: the document ends inside an element (byte %d)", ErrMalformedXML, offset)
 		}
-		return fmt.Errorf("%w: the document ends before the last element is closed (byte %d)", ErrMalformedXML, offset)
-	default:
-		return fmt.Errorf("%w: malformed XML (byte %d)", ErrMalformedXML, offset)
+		// Outside an element: in a comment, an instruction, a tag or the declaration.
+		return fmt.Errorf("%w: the document ends before it is complete (byte %d)", ErrMalformedXML, offset)
 	}
+	if entity == "" {
+		return fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reason, offset)
+	}
+	// A reference that encoding/xml refused. The reference ends before the offset; its name, found
+	// in the input, says which of three reasons it is. The name itself is never in the error.
+	reason = reasonIllFormed
+	if start, name, ok := failedReference(r.data, int(offset)); ok {
+		offset = int64(start)
+		switch {
+		case !strings.HasPrefix(name, "#"):
+			reason = reasonUnknownEntity
+		case forbiddenReference(name):
+			reason = reasonForbiddenChar
+		default:
+			reason = reasonInvalidReference
+		}
+	}
+	return fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reason, offset)
+}
+
+// forbiddenReference reports whether a character reference `&#…;` names a character that XML 1.0
+// does not allow: below a tab, between carriage return and space, or one of the two noncharacters.
+func forbiddenReference(name string) bool {
+	if len(name) < 4 || name[len(name)-1] != ';' {
+		return false
+	}
+	digits := name[2 : len(name)-1]
+	base := 10
+	if digits != "" && (digits[0] == 'x' || digits[0] == 'X') {
+		base, digits = 16, digits[1:]
+	}
+	value := 0
+	for i := 0; i < len(digits) && i < 8; i++ {
+		digit := digitValue(digits[i], base)
+		if digit < 0 {
+			return false
+		}
+		value = value*base + digit
+	}
+	if len(digits) > 8 {
+		return false
+	}
+	return value < 0x20 && value != 9 && value != 10 && value != 13 || value == 0xFFFE || value == 0xFFFF
 }
 
 // failedReference gives the reference that ends latest before `offset`, when there is one.
