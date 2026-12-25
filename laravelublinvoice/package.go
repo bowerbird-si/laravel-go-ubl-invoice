@@ -141,6 +141,24 @@ func (s *Service) ParseReader(r io.Reader, opts ...ublinvoice.ReaderOption) (*ub
 	return s.Reader(opts...).ParseReader(r)
 }
 
+// ParseInvoice reads an Invoice with application reader limits; another kind is
+// ublinvoice.ErrUnsupportedDocument.
+func (s *Service) ParseInvoice(data []byte, opts ...ublinvoice.ReaderOption) (*ublinvoice.Invoice, error) {
+	return s.Reader(opts...).ParseInvoice(data)
+}
+
+// ParseCreditNote reads a CreditNote with application reader limits; another kind is
+// ublinvoice.ErrUnsupportedDocument.
+func (s *Service) ParseCreditNote(data []byte, opts ...ublinvoice.ReaderOption) (*ublinvoice.CreditNote, error) {
+	return s.Reader(opts...).ParseCreditNote(data)
+}
+
+// ParseDebitNote reads a DebitNote with application reader limits; another kind is
+// ublinvoice.ErrUnsupportedDocument.
+func (s *Service) ParseDebitNote(data []byte, opts ...ublinvoice.ReaderOption) (*ublinvoice.DebitNote, error) {
+	return s.Reader(opts...).ParseDebitNote(data)
+}
+
 // ParseUpload parses a Laravel multipart upload into a UBL Document while enforcing
 // MaxBytes before opening and during streaming reads.
 func (s *Service) ParseUpload(upload *web.Upload, opts ...ublinvoice.ReaderOption) (*ublinvoice.Document, error) {
