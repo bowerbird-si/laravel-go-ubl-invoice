@@ -50,6 +50,14 @@ var (
 
 	// ErrAttachmentTooLarge indicates that a file attachment exceeds MaxAttachmentBytes.
 	ErrAttachmentTooLarge = errors.New("ublinvoice: attachment exceeds maximum byte limit")
+
+	// ErrNamespaceLimitExceeded indicates more namespace declarations in scope at one time than
+	// MaxNamespaceDeclarations.
+	ErrNamespaceLimitExceeded = errors.New("ublinvoice: namespace declarations in scope exceed limit")
+
+	// ErrUnsupportedXMLDeclaration indicates a document that declares another XML version than 1.0,
+	// or another encoding than UTF-8.
+	ErrUnsupportedXMLDeclaration = errors.New("ublinvoice: unsupported XML version or encoding")
 )
 
 // ValidationError describes a missing or invalid required field on a UBL model.

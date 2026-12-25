@@ -88,11 +88,8 @@ func (c Config) generatorOptions(overrides []ublinvoice.GeneratorOption) []ublin
 
 func (c Config) readerOptions(overrides []ublinvoice.ReaderOption) []ublinvoice.ReaderOption {
 	n := c.normalized()
-	opts := make([]ublinvoice.ReaderOption, 0, 2+len(overrides))
-	opts = append(opts,
-		ublinvoice.WithLimits(n.Limits),
-		ublinvoice.WithReaderCurrency(n.CurrencyID),
-	)
+	opts := make([]ublinvoice.ReaderOption, 0, 1+len(overrides))
+	opts = append(opts, ublinvoice.WithLimits(n.Limits))
 	opts = append(opts, overrides...)
 	return opts
 }

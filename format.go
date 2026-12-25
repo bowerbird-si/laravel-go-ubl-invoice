@@ -1,9 +1,7 @@
 package ublinvoice
 
 import (
-	"fmt"
-	"math"
-	"strconv"
+	"errors"
 	"strings"
 	"time"
 )
@@ -11,302 +9,305 @@ import (
 // NumberFormatOptions configures FormatNumberWith, matching the parameters of
 // NumNum\UBL\NumberFormatter::format in PHP.
 type NumberFormatOptions struct {
-	// Decimals sets the fixed number of fractional digits. When nil (or zero
-	// when MatchPHPZeroDecimals is true), significant fractional digits are preserved.
+	// Decimals is the number of digits after the point. Nil or 0 keeps the digits the value has;
+	// a negative count rounds to a power of ten.
 	Decimals *int
-	// DecimalSeparator is inserted before fractional digits. Defaults to ".".
+	// DecimalSeparator is written before the fraction digits. Empty is ".".
 	DecimalSeparator string
-	// ThousandsSeparator is inserted between groups of three integer digits. Defaults to "".
+	// ThousandsSeparator is written between groups of three integer digits.
 	ThousandsSeparator string
 }
 
-// FormatNumber formats a float preserving its significant fractional digits
-// without trailing zeroes, matching PHP NumberFormatter::format($number).
-func FormatNumber(value float64) string {
+// FormatNumber writes the digits the value has, without trailing zeros.
+//
+// PHP's NumberFormatter::format($number) prints a float and gives the same text wherever the float
+// holds the digits as they were written. Where it does not, it prints the digits of its float:
+// format(1.5e-5) is 0.0000 there and 0.000015 here.
+func FormatNumber(value Decimal) string {
 	return FormatNumberWith(value, NumberFormatOptions{})
 }
 
-// FormatNumberFixed formats a float with an exact number of decimal places
-// using half-away-from-zero rounding, matching PHP NumberFormatter::format($number, $decimals).
-func FormatNumberFixed(value float64, decimals int) string {
+// FormatNumberFixed writes the value with decimals digits after the point. A half rounds away from zero
+// exactly: 1.005 at two places is 1.01.
+func FormatNumberFixed(value Decimal, decimals int) string {
 	d := decimals
 	return FormatNumberWith(value, NumberFormatOptions{Decimals: &d})
 }
 
-// FormatNumberWith formats a number according to opts, matching PHP
-// NumberFormatter::format($number, $decimals, $decimalSeparator, $thousandsSeparator).
-func FormatNumberWith(value float64, opts NumberFormatOptions) string {
+// FormatNumberWith writes a number as PHP's NumberFormatter::format does: with a fixed number of
+// digits after the point, or without one the digits the value has; a negative count rounds to a power
+// of ten. The separators go around the fraction and between groups of three integer digits.
+func FormatNumberWith(value Decimal, opts NumberFormatOptions) string {
 	decSep := opts.DecimalSeparator
 	if decSep == "" {
 		decSep = "."
 	}
-	thouSep := opts.ThousandsSeparator
-
-	if math.IsNaN(value) || math.IsInf(value, 0) {
-		return strconv.FormatFloat(value, 'f', -1, 64)
-	}
-
-	decimals := 0
 	if opts.Decimals == nil || *opts.Decimals == 0 {
-		// PHP NumberFormatter::format checks `if ($decimals == null)`, which is
-		// true for both null and 0, then counts significant decimals from `(string)$number`.
-		decimals = countSignificantDecimals(value)
-	} else if *opts.Decimals > 0 {
-		decimals = *opts.Decimals
+		// PHP's `$decimals == null` holds for null and for 0: the digits of the value stay.
+		return formatRounded(value, value.Scale(), decSep, opts.ThousandsSeparator)
 	}
-
-	return phpNumberFormat(value, decimals, decSep, thouSep)
+	if *opts.Decimals < 0 {
+		return formatToTens(value, -*opts.Decimals, opts.ThousandsSeparator)
+	}
+	return formatRounded(value, *opts.Decimals, decSep, opts.ThousandsSeparator)
 }
 
-// countSignificantDecimals replicates PHP's `(string)$number` decimal counting
-// in NumberFormatter::format when $decimals is null.
-func countSignificantDecimals(value float64) int {
-	if value == 0 {
-		return 0
-	}
-	// PHP default precision is 14 significant digits for (string)$float.
-	s := strconv.FormatFloat(value, 'g', 14, 64)
-	if strings.ContainsAny(s, "eE") {
-		// Expand scientific notation for small/large values to match PHP float-to-string
-		// before exploding on '.'. PHP uses scientific notation below 1e-4 or >= 1e14.
-		parts := strings.SplitN(strings.ToLower(s), "e", 2)
-		exp, err := strconv.Atoi(parts[1])
-		if err != nil {
-			return 0
-		}
-		if exp < -4 || exp >= 14 {
-			// In PHP, `(string)1e-5` is `"1.0E-5"`; exploding on "." yields `"0E-5"` -> length 4.
-			// For normal UBL numbers this path is rarely hit, but handle cleanly.
-			s = strconv.FormatFloat(value, 'f', -1, 64)
-		} else {
-			s = strconv.FormatFloat(value, 'f', -1, 64)
-		}
-	}
-	idx := strings.IndexByte(s, '.')
-	if idx < 0 {
-		return 0
-	}
-	frac := strings.TrimRight(s[idx+1:], "0")
-	return len(frac)
-}
-
-// phpNumberFormat formats value with half-away-from-zero rounding like PHP's number_format.
-func phpNumberFormat(value float64, decimals int, decSep, thouSep string) string {
-	negative := math.Signbit(value)
-	absVal := math.Abs(value)
-
-	if decimals < 0 {
-		decimals = 0
-	}
-
-	// Format with extra precision and perform exact decimal half-away-from-zero rounding
-	// to avoid binary floating-point scaling drift (e.g., 1.005 -> 1.01, 2.345 -> 2.35).
-	raw := strconv.FormatFloat(absVal, 'f', -1, 64)
-	intPart, fracPart, _ := strings.Cut(raw, ".")
-
-	intPart, fracPart = roundDecimalHalfAwayFromZero(intPart, fracPart, decimals)
-
-	// PHP number_format drops the minus sign if the rounded representation is all zeroes.
-	if negative && isAllZero(intPart) && isAllZero(fracPart) {
-		negative = false
-	}
-
-	if thouSep != "" && len(intPart) > 3 {
-		intPart = insertThousandsSeparator(intPart, thouSep)
-	}
-
-	var b strings.Builder
-	if negative {
-		b.WriteByte('-')
-	}
-	b.WriteString(intPart)
+func formatRounded(value Decimal, decimals int, decimalSeparator, thousandsSeparator string) string {
+	integer, fraction, negative := roundedDigits(value, decimals)
+	out := grouped(integer, negative, thousandsSeparator)
 	if decimals > 0 {
-		b.WriteString(decSep)
-		b.WriteString(fracPart)
+		out += decimalSeparator + fraction
 	}
-	return b.String()
+	return out
 }
 
-func roundDecimalHalfAwayFromZero(intPart, fracPart string, decimals int) (string, string) {
-	if len(fracPart) <= decimals {
-		if decimals == 0 {
-			return intPart, ""
-		}
-		return intPart, fracPart + strings.Repeat("0", decimals-len(fracPart))
+// formatToTens rounds to a power of ten: the value has no fraction any more and ends with zeros.
+func formatToTens(value Decimal, places int, thousandsSeparator string) string {
+	// Zeros in front leave one digit when the value has fewer digits than the power of ten.
+	digits := make([]byte, places+1, places+1+len(value.integerDigits()))
+	for i := range digits {
+		digits[i] = '0'
 	}
-
-	// Digit right after the rounding position determines whether we round up (>= '5').
-	roundUp := fracPart[decimals] >= '5'
-	keptFrac := []byte(fracPart[:decimals])
-	keptInt := []byte(intPart)
-
-	if !roundUp {
-		return string(keptInt), string(keptFrac)
+	digits = append(digits, value.integerDigits()...)
+	cut := len(digits) - places
+	roundUp := false
+	if cut < len(digits) {
+		roundUp = digits[cut] >= '5'
+	} else if value.fraction != "" {
+		roundUp = value.fraction[0] >= '5'
 	}
-
-	carry := true
-	for i := len(keptFrac) - 1; i >= 0 && carry; i-- {
-		if keptFrac[i] == '9' {
-			keptFrac[i] = '0'
-		} else {
-			keptFrac[i]++
-			carry = false
-		}
+	digits = digits[:cut]
+	if roundUp {
+		digits = increment(digits)
 	}
-	for i := len(keptInt) - 1; i >= 0 && carry; i-- {
-		if keptInt[i] == '9' {
-			keptInt[i] = '0'
-		} else {
-			keptInt[i]++
-			carry = false
+	for len(digits) > 1 && digits[0] == '0' {
+		digits = digits[1:]
+	}
+	if strings.Trim(string(digits), "0") == "" {
+		// A value that rounds to zero is 0, without the zeros of the power of ten.
+		digits = digits[:1]
+	} else {
+		for range places {
+			digits = append(digits, '0')
 		}
 	}
-	if carry {
-		keptInt = append([]byte{'1'}, keptInt...)
-	}
-	return string(keptInt), string(keptFrac)
+	return grouped(string(digits), value.negative && strings.Trim(string(digits), "0") != "", thousandsSeparator)
 }
 
-func isAllZero(s string) bool {
-	for i := 0; i < len(s); i++ {
-		if s[i] != '0' {
-			return false
+// roundedDigits gives the digits of the value before and after the point once it is rounded to decimals
+// places, half away from zero, and whether the result is negative: a value that rounds to zero is not.
+func roundedDigits(value Decimal, decimals int) (string, string, bool) {
+	fraction := value.fraction
+	kept, roundUp := fraction, false
+	if len(fraction) >= decimals {
+		kept = fraction[:decimals]
+		roundUp = len(fraction) > decimals && fraction[decimals] >= '5'
+	}
+	// The digits before the point and those that stay after it form one whole number, so that rounding
+	// 1.005 up carries into the second decimal place and not into the integer part.
+	digits := make([]byte, 0, len(value.integerDigits())+max(decimals, len(kept)))
+	digits = append(digits, value.integerDigits()...)
+	digits = append(digits, kept...)
+	if roundUp {
+		digits = increment(digits)
+	}
+	// A value that has fewer digits after the point than asked for is padded, never rounded up.
+	for range max(decimals-len(kept), 0) {
+		digits = append(digits, '0')
+	}
+	nonZero := strings.ContainsFunc(string(digits), func(r rune) bool { return r != '0' })
+	return string(digits[:len(digits)-decimals]), string(digits[len(digits)-decimals:]), value.negative && nonZero
+}
+
+// increment adds one to the digits of a whole number.
+func increment(digits []byte) []byte {
+	for i := len(digits) - 1; i >= 0; i-- {
+		if digits[i] == '9' {
+			digits[i] = '0'
+			continue
+		}
+		digits[i]++
+		return digits
+	}
+	return append([]byte{'1'}, digits...)
+}
+
+// grouped writes the digits of a whole number with the separator between groups of three.
+func grouped(integer string, negative bool, thousandsSeparator string) string {
+	var out strings.Builder
+	out.Grow(len(integer) + len(integer)/3*len(thousandsSeparator) + 1)
+	if negative {
+		out.WriteByte('-')
+	}
+	length := len(integer)
+	for index := range length {
+		if index > 0 && (length-index)%3 == 0 {
+			out.WriteString(thousandsSeparator)
+		}
+		out.WriteByte(integer[index])
+	}
+	return out.String()
+}
+
+var (
+	errInvalidDate = errors.New("invalid date: expected YYYY-MM-DD, optionally with a time or a UTC offset")
+	errInvalidTime = errors.New("invalid time: expected HH:MM or HH:MM:SS, optionally with a UTC offset")
+)
+
+// parseUBLDate reads YYYY-MM-DD, optionally with a time or a UTC offset, strictly. PHP's parser rolls
+// an impossible date over to the next month and takes a date in other spellings.
+func parseUBLDate(input string) (time.Time, error) {
+	trimmed := strings.Trim(input, " \t\n\r\x0b\x0c")
+	b := []byte(trimmed)
+	if len(b) < 10 || b[4] != '-' || b[7] != '-' {
+		return time.Time{}, errInvalidDate
+	}
+	year, ok := asciiDigits(b[:4])
+	if !ok {
+		return time.Time{}, errInvalidDate
+	}
+	month, ok := asciiDigits(b[5:7])
+	if !ok {
+		return time.Time{}, errInvalidDate
+	}
+	day, ok := asciiDigits(b[8:10])
+	if !ok {
+		return time.Time{}, errInvalidDate
+	}
+	rest := trimmed[10:]
+	switch rest[0] {
+	case 'T', 't', ' ':
+		clock, _, _, after, ok := parseClock(rest[1:])
+		if !ok || !zoneIsComplete(after) {
+			return time.Time{}, errInvalidDate
+		}
+		_ = clock
+	default:
+		after, ok := parseZone(rest)
+		if !ok || after != "" {
+			return time.Time{}, errInvalidDate
 		}
 	}
-	return true
+	if year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > daysInMonth(year, time.Month(month)) {
+		return time.Time{}, errInvalidDate
+	}
+	return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC), nil
 }
 
-func insertThousandsSeparator(intPart, sep string) string {
-	n := len(intPart)
-	first := n % 3
-	if first == 0 {
-		first = 3
+// parseUBLTime reads HH:MM or HH:MM:SS, optionally with a UTC offset, strictly. 24:00:00 and a time
+// without leading zeros are refused, where PHP reads them.
+func parseUBLTime(input string) (time.Time, error) {
+	trimmed := strings.Trim(input, " \t\n\r\x0b\x0c")
+	hour, minute, second, after, ok := parseClock(trimmed)
+	if !ok || !zoneIsComplete(after) {
+		return time.Time{}, errInvalidTime
 	}
-	var b strings.Builder
-	b.WriteString(intPart[:first])
-	for i := first; i < n; i += 3 {
-		b.WriteString(sep)
-		b.WriteString(intPart[i : i+3])
-	}
-	return b.String()
+	return time.Date(1970, time.January, 1, hour, minute, second, 0, time.UTC), nil
 }
 
-// formatPHPRawFloat formats a float64 similarly to PHP's `(string)$float` conversion
-// (used by TaxSubTotal::Percent and PaymentTerms::SettlementDiscountPercent where
-// PHP passes the float directly to Sabre\Xml without NumberFormatter::format).
-func formatPHPRawFloat(v float64) string {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return strconv.FormatFloat(v, 'f', -1, 64)
+func asciiDigits(b []byte) (int, bool) {
+	value := 0
+	if len(b) == 0 {
+		return 0, false
 	}
-	if v == 0 {
-		return "0"
+	for _, c := range b {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		value = value*10 + int(c-'0')
 	}
-	return strconv.FormatFloat(v, 'g', 14, 64)
+	return value, true
 }
 
-// formatEndpointSchemeID reproduces PHP Party::xmlSerialize's numeric zero-padding:
-// `is_numeric($s) ? sprintf('%04d', +$s) : $s`.
-func formatEndpointSchemeID(schemeID string) string {
-	trimmed := strings.TrimSpace(schemeID)
-	if trimmed == "" {
-		return schemeID
+// parseClock reads HH:MM, with optional seconds and fraction of a second, and gives what follows.
+func parseClock(input string) (hour, minute, second int, after string, ok bool) {
+	b := []byte(input)
+	if len(b) < 5 || b[2] != ':' {
+		return 0, 0, 0, "", false
 	}
-	// PHP is_numeric accepts optional leading +/-, digits, optional decimal/exponent.
-	if n, err := strconv.ParseInt(trimmed, 10, 64); err == nil {
-		return fmt.Sprintf("%04d", n)
+	if hour, ok = asciiDigits(b[:2]); !ok || hour > 23 {
+		return 0, 0, 0, "", false
 	}
-	if f, err := strconv.ParseFloat(trimmed, 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
-		return fmt.Sprintf("%04d", int64(f))
+	if minute, ok = asciiDigits(b[3:5]); !ok || minute > 59 {
+		return 0, 0, 0, "", false
 	}
-	return schemeID
-}
-
-// formatDate formats t as YYYY-MM-DD (PHP's DateTime::format("Y-m-d")).
-func formatDate(t time.Time) string {
-	return t.Format("2006-01-02")
-}
-
-// formatTime formats t as HH:MM:SS (PHP's DateTime::format("H:i:s")).
-func formatTime(t time.Time) string {
-	return t.Format("15:04:05")
-}
-
-// phpDateDiffDays computes the day component (`%d`) of PHP's `$endDate->diff($startDate)`
-// for two dates. Note that PHP's `%d` is the calendar days remainder after whole
-// years and months (0..30), matching SettlementPeriod::xmlSerialize.
-func phpDateDiffDays(a, b time.Time) int {
-	// Normalize order so start <= end, matching DateTime::diff which always returns
-	// non-negative components with an invert flag.
-	start, end := a, b
-	if start.After(end) {
-		start, end = end, start
-	}
-
-	y1, m1, d1 := start.Date()
-	y2, m2, d2 := end.Date()
-	h1, min1, s1 := start.Clock()
-	h2, min2, s2 := end.Clock()
-
-	days := d2 - d1
-	// If the time-of-day on end is earlier than start, borrow 1 day.
-	if h2 < h1 || (h2 == h1 && (min2 < min1 || (min2 == min1 && s2 < s1))) {
-		days--
-	}
-
-	if days < 0 {
-		// Borrow days from the month preceding end (matching PHP timelib_diff).
-		prevMonthEnd := time.Date(y2, m2, 0, 0, 0, 0, 0, time.UTC)
-		days += prevMonthEnd.Day()
-		// Keep y1, m1 referenced only for clarity if needed.
-		_ = y1
-		_ = m1
-	}
-
-	return days
-}
-
-// parseUBLDate parses an ISO-8601 / UBL date string (such as "2026-12-15",
-// "2026-12-15Z", "2026-12-15+01:00", or full RFC 3339 timestamp).
-func parseUBLDate(s string) (time.Time, error) {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return time.Time{}, fmt.Errorf("%w: empty date", ErrInvalidDate)
-	}
-	layouts := []string{
-		"2006-01-02",
-		"2006-01-02Z07:00",
-		"2006-01-02-07:00",
-		time.RFC3339,
-		time.RFC3339Nano,
-		"2006-01-02 15:04:05",
-	}
-	for _, layout := range layouts {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t, nil
+	after = input[5:]
+	if strings.HasPrefix(after, ":") {
+		seconds := after[1:]
+		if len(seconds) < 2 {
+			return 0, 0, 0, "", false
+		}
+		if second, ok = asciiDigits([]byte(seconds[:2])); !ok || second > 59 {
+			return 0, 0, 0, "", false
+		}
+		after = seconds[2:]
+		if strings.HasPrefix(after, ".") {
+			digits := 0
+			for digits < len(after) && after[1+digits] >= '0' && after[1+digits] <= '9' {
+				digits++
+			}
+			if digits == 0 {
+				return 0, 0, 0, "", false
+			}
+			after = after[1+digits:]
 		}
 	}
-	return time.Time{}, fmt.Errorf("%w: %q", ErrInvalidDate, s)
+	return hour, minute, second, after, true
 }
 
-// parseUBLTime parses a UBL time string (such as "14:30:00", "14:30:00Z",
-// "14:30:00+01:00", or "14:30:00.123456Z").
-func parseUBLTime(s string) (time.Time, error) {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return time.Time{}, fmt.Errorf("%w: empty time", ErrInvalidDate)
+// zoneIsComplete reports whether a zone ends the text.
+func zoneIsComplete(after string) bool {
+	if after == "" {
+		return true
 	}
-	layouts := []string{
-		"15:04:05",
-		"15:04:05Z07:00",
-		"15:04:05.999999999",
-		"15:04:05.999999999Z07:00",
-		"15:04",
-		time.RFC3339,
+	rest, ok := parseZone(after)
+	return ok && rest == ""
+}
+
+// parseZone reads Z or a UTC offset, and gives what follows.
+func parseZone(input string) (string, bool) {
+	b := []byte(input)
+	if len(b) == 0 {
+		return "", false
 	}
-	for _, layout := range layouts {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t, nil
+	switch b[0] {
+	case 'Z', 'z':
+		return input[1:], true
+	case '+', '-':
+		hours, ok := asciiDigits(b[1:3])
+		if !ok {
+			return "", false
 		}
+		var minutes int
+		rest := 5
+		switch {
+		case len(b) > 2 && b[2] == ':':
+			minutes, ok = asciiDigits(b[3:5])
+		case len(b) > 2:
+			minutes, ok = asciiDigits(b[2:4])
+			rest = 4
+		default:
+			return "", false
+		}
+		if !ok || hours > 23 || minutes > 59 || len(b) < rest {
+			return "", false
+		}
+		return input[rest:], true
 	}
-	return time.Time{}, fmt.Errorf("%w: %q", ErrInvalidDate, s)
+	return "", false
+}
+
+func daysInMonth(year int, month time.Month) int {
+	switch month {
+	case time.January, time.March, time.May, time.July, time.August, time.October, time.December:
+		return 31
+	case time.April, time.June, time.September, time.November:
+		return 30
+	case time.February:
+		if year%4 == 0 && (year%100 != 0 || year%400 == 0) {
+			return 29
+		}
+		return 28
+	}
+	return 0
 }

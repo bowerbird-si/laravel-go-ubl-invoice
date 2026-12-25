@@ -1,41 +1,40 @@
-// Provenance: ported from num-num/ubl-invoice v2.4.1 (MIT License).
+// Provenance: ported from num-num/ubl-invoice v2.4.1 (MIT License). The reader takes untrusted XML: it
+// reads within limits and refuses what PHP's parser takes.
 
 package ublinvoice
 
 import (
-	"bytes"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 )
 
-// Limits bounds resource consumption when parsing untrusted UBL XML.
-// Zero fields fall back to DefaultLimits().
+// Limits bound what the reader takes of a document. A zero or negative field takes the default.
 type Limits struct {
-	// MaxBytes is the maximum XML input size in bytes. Default: 10 MiB.
+	// MaxBytes is the largest XML input, in bytes. Default: 10 MiB.
 	MaxBytes int64
-	// MaxDepth is the maximum XML element nesting depth. Default: 64.
+	// MaxDepth is the deepest nesting of elements. Default: 64.
 	MaxDepth int
-	// MaxElements is the maximum total XML elements parsed in one document. Default: 100,000.
+	// MaxElements is the most elements in one document. Default: 100,000.
 	MaxElements int
-	// MaxAttributes is the maximum XML attributes allowed on any single element. Default: 64.
+	// MaxAttributes is the most attributes on one element, namespace declarations counted. Default: 64.
 	MaxAttributes int
-	// MaxTokenBytes is the maximum byte length of a single text, attribute value,
-	// comment, or processing instruction token. Default: 5 MiB.
+	// MaxTokenBytes is the most text kept while reading: character data and attribute values. Default: 10 MiB.
 	MaxTokenBytes int
 }
 
-// DefaultLimits returns conservative resource bounds for untrusted UBL XML input.
+// DefaultLimits are the limits of a new Reader.
 func DefaultLimits() Limits {
 	return Limits{
 		MaxBytes:      10 * 1024 * 1024,
 		MaxDepth:      64,
 		MaxElements:   100_000,
 		MaxAttributes: 64,
-		MaxTokenBytes: 5 * 1024 * 1024,
+		MaxTokenBytes: 10 * 1024 * 1024,
 	}
 }
 
@@ -59,79 +58,70 @@ func (l Limits) normalized() Limits {
 	return l
 }
 
-// ReaderOption configures a Reader.
+// ReaderOption changes one setting of the reader.
 type ReaderOption func(*readerConfig)
 
 type readerConfig struct {
-	limits     Limits
-	currencyID string
+	limits Limits
 }
 
-// WithLimits sets all XML parsing bounds at once. Zero fields keep defaults.
+// WithLimits sets every limit; a zero or negative field takes the default.
 func WithLimits(limits Limits) ReaderOption {
 	return func(c *readerConfig) {
 		c.limits = limits
 	}
 }
 
-// WithMaxBytes sets the maximum XML input size in bytes.
+// WithMaxBytes sets the largest XML input, in bytes.
 func WithMaxBytes(n int64) ReaderOption {
 	return func(c *readerConfig) {
 		c.limits.MaxBytes = n
 	}
 }
 
-// WithMaxDepth sets the maximum XML element nesting depth.
+// WithMaxDepth sets the deepest nesting of elements.
 func WithMaxDepth(n int) ReaderOption {
 	return func(c *readerConfig) {
 		c.limits.MaxDepth = n
 	}
 }
 
-// WithMaxElements sets the maximum total XML elements allowed per document.
+// WithMaxElements sets the most elements in one document.
 func WithMaxElements(n int) ReaderOption {
 	return func(c *readerConfig) {
 		c.limits.MaxElements = n
 	}
 }
 
-// WithMaxAttributes sets the maximum attributes allowed on any single XML element.
+// WithMaxAttributes sets the most attributes on one element, namespace declarations counted.
 func WithMaxAttributes(n int) ReaderOption {
 	return func(c *readerConfig) {
 		c.limits.MaxAttributes = n
 	}
 }
 
-// WithMaxTokenBytes sets the maximum byte length of a single XML text or attribute token.
+// WithMaxTokenBytes sets the most text kept while reading.
 func WithMaxTokenBytes(n int) ReaderOption {
 	return func(c *readerConfig) {
 		c.limits.MaxTokenBytes = n
 	}
 }
 
-// WithReaderCurrency sets the reader's default currency context, matching the
-// $currencyId argument of PHP Reader::ubl($currencyId).
-func WithReaderCurrency(currencyID string) ReaderOption {
-	return func(c *readerConfig) {
-		c.currencyID = currencyID
-	}
-}
-
-// DocumentKind identifies which OASIS UBL 2 document root was parsed.
+// DocumentKind is the kind of document a Document holds.
 type DocumentKind int
 
 const (
-	// DocumentUnknown indicates an uninitialized or unrecognized document kind.
+	// DocumentUnknown is the zero value, for a Document that holds nothing.
 	DocumentUnknown DocumentKind = iota
-	// DocumentInvoice indicates an OASIS UBL Invoice document.
+	// DocumentInvoice is an OASIS UBL Invoice.
 	DocumentInvoice
-	// DocumentCreditNote indicates an OASIS UBL CreditNote document.
+	// DocumentCreditNote is an OASIS UBL CreditNote.
 	DocumentCreditNote
-	// DocumentDebitNote indicates an OASIS UBL DebitNote document.
+	// DocumentDebitNote is an OASIS UBL DebitNote.
 	DocumentDebitNote
 )
 
-// String returns the UBL element name for k.
+// String gives the name of the root element of the kind.
 func (k DocumentKind) String() string {
 	switch k {
 	case DocumentInvoice:
@@ -145,8 +135,7 @@ func (k DocumentKind) String() string {
 	}
 }
 
-// Document holds the parsed result of Reader.Parse or Reader.ParseReader.
-// Exactly one of Invoice, CreditNote, or DebitNote is non-nil matching Kind.
+// Document is what the reader gives: the kind and the document of that kind.
 type Document struct {
 	Kind       DocumentKind
 	Invoice    *Invoice
@@ -154,19 +143,16 @@ type Document struct {
 	DebitNote  *DebitNote
 }
 
-// Reader parses OASIS UBL 2.1 Invoice, CreditNote, and DebitNote XML with
-// bounded resource usage, corresponding to NumNum\UBL\Reader in PHP.
-// Reader is safe for concurrent use across goroutines.
+// Reader reads UBL 2.1 documents from untrusted XML. It refuses a DTD, an entity that is not one of
+// the five of XML, and a value that is not of its XML Schema type; it reads within its Limits; and no
+// error holds the text of the document.
 type Reader struct {
 	cfg readerConfig
 }
 
-// NewReader constructs a Reader with DefaultLimits() and the given options.
+// NewReader creates a Reader with the default limits and the options.
 func NewReader(opts ...ReaderOption) *Reader {
-	cfg := readerConfig{
-		limits:     DefaultLimits(),
-		currencyID: "EUR",
-	}
+	cfg := readerConfig{limits: DefaultLimits()}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(&cfg)
@@ -176,7 +162,7 @@ func NewReader(opts ...ReaderOption) *Reader {
 	return &Reader{cfg: cfg}
 }
 
-// Limits returns the effective resource bounds enforced by the Reader.
+// Limits gives the limits the reader reads with.
 func (r *Reader) Limits() Limits {
 	if r == nil {
 		return DefaultLimits()
@@ -184,52 +170,60 @@ func (r *Reader) Limits() Limits {
 	return r.cfg.limits
 }
 
-// Parse parses a UBL XML byte slice into a Document using a one-shot Reader.
+// Parse reads a document with a new Reader and the options.
 func Parse(data []byte, opts ...ReaderOption) (*Document, error) {
 	return NewReader(opts...).Parse(data)
 }
 
-// ParseReader parses a UBL XML stream into a Document using a one-shot Reader.
-func ParseReader(r io.Reader, opts ...ReaderOption) (*Document, error) {
-	return NewReader(opts...).ParseReader(r)
+// ParseReader reads a document from a stream with a new Reader and the options.
+func ParseReader(src io.Reader, opts ...ReaderOption) (*Document, error) {
+	return NewReader(opts...).ParseReader(src)
 }
 
-// ParseInvoice parses a UBL XML byte slice and requires an Invoice root element.
+// ParseInvoice reads an invoice with a new Reader and the options.
 func ParseInvoice(data []byte, opts ...ReaderOption) (*Invoice, error) {
 	return NewReader(opts...).ParseInvoice(data)
 }
 
-// ParseCreditNote parses a UBL XML byte slice and requires a CreditNote root element.
+// ParseCreditNote reads a credit note with a new Reader and the options.
 func ParseCreditNote(data []byte, opts ...ReaderOption) (*CreditNote, error) {
 	return NewReader(opts...).ParseCreditNote(data)
 }
 
-// ParseDebitNote parses a UBL XML byte slice and requires a DebitNote root element.
+// ParseDebitNote reads a debit note with a new Reader and the options.
 func ParseDebitNote(data []byte, opts ...ReaderOption) (*DebitNote, error) {
 	return NewReader(opts...).ParseDebitNote(data)
 }
 
-// Parse parses a UBL XML byte slice into a Document.
+// Parse reads an Invoice, a CreditNote or a DebitNote in its UBL namespace.
 func (r *Reader) Parse(data []byte) (*Document, error) {
 	limits := r.Limits()
 	if int64(len(data)) > limits.MaxBytes {
 		return nil, fmt.Errorf("%w: %d bytes exceeds %d-byte limit", ErrInputTooLarge, len(data), limits.MaxBytes)
 	}
-	return r.parseBounded(bytes.NewReader(data), limits)
+	return parseDocument(data, limits)
 }
 
-// ParseReader parses a UBL XML stream into a Document while enforcing MaxBytes
-// without reading unbounded input into memory.
+// ParseReader reads a document from a stream, and stops at MaxBytes.
 func (r *Reader) ParseReader(src io.Reader) (*Document, error) {
 	if src == nil {
 		return nil, fmt.Errorf("%w: reader is nil", ErrMalformedXML)
 	}
 	limits := r.Limits()
-	cr := &countingReader{r: src, limit: limits.MaxBytes}
-	return r.parseBounded(cr, limits)
+	data, err := io.ReadAll(io.LimitReader(src, limits.MaxBytes+1))
+	if err != nil {
+		if errors.Is(err, ErrInputTooLarge) {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %v", ErrMalformedXML, err)
+	}
+	if int64(len(data)) > limits.MaxBytes {
+		return nil, fmt.Errorf("%w: stream exceeds %d-byte limit", ErrInputTooLarge, limits.MaxBytes)
+	}
+	return parseDocument(data, limits)
 }
 
-// ParseInvoice parses data and requires an Invoice document.
+// ParseInvoice reads an Invoice; another kind is ErrUnsupportedDocument.
 func (r *Reader) ParseInvoice(data []byte) (*Invoice, error) {
 	doc, err := r.Parse(data)
 	if err != nil {
@@ -241,7 +235,7 @@ func (r *Reader) ParseInvoice(data []byte) (*Invoice, error) {
 	return doc.Invoice, nil
 }
 
-// ParseCreditNote parses data and requires a CreditNote document.
+// ParseCreditNote reads a CreditNote; another kind is ErrUnsupportedDocument.
 func (r *Reader) ParseCreditNote(data []byte) (*CreditNote, error) {
 	doc, err := r.Parse(data)
 	if err != nil {
@@ -253,7 +247,7 @@ func (r *Reader) ParseCreditNote(data []byte) (*CreditNote, error) {
 	return doc.CreditNote, nil
 }
 
-// ParseDebitNote parses data and requires a DebitNote document.
+// ParseDebitNote reads a DebitNote; another kind is ErrUnsupportedDocument.
 func (r *Reader) ParseDebitNote(data []byte) (*DebitNote, error) {
 	doc, err := r.Parse(data)
 	if err != nil {
@@ -265,521 +259,497 @@ func (r *Reader) ParseDebitNote(data []byte) (*DebitNote, error) {
 	return doc.DebitNote, nil
 }
 
-type countingReader struct {
-	r        io.Reader
-	read     int64
-	limit    int64
-	exceeded bool
-}
-
-func (c *countingReader) Read(p []byte) (int, error) {
-	if c.exceeded {
-		return 0, ErrInputTooLarge
+// parseDocument reads the tree within the limits and decodes the root.
+func parseDocument(data []byte, limits Limits) (*Document, error) {
+	if !utf8.Valid(data) {
+		return nil, fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonNotUTF8, firstInvalidByte(data))
 	}
-	remaining := c.limit - c.read
-	if remaining < 0 {
-		c.exceeded = true
-		return 0, ErrInputTooLarge
+	// encoding/xml reads a reference to a surrogate as U+FFFD instead of refusing it.
+	if at, surrogate := surrogateReferenceAt(data); surrogate {
+		return nil, fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonInvalidReference, at)
 	}
-	if int64(len(p)) > remaining+1 {
-		p = p[:remaining+1]
+	root, err := newTreeReader(data, limits).read()
+	if err != nil {
+		return nil, err
 	}
-	n, err := c.r.Read(p)
-	c.read += int64(n)
-	if c.read > c.limit {
-		c.exceeded = true
-		return 0, fmt.Errorf("%w: stream exceeds %d-byte limit", ErrInputTooLarge, c.limit)
-	}
-	return n, err
-}
-
-// xmlNode is an internal bounded DOM tree built strictly by streaming xml.Decoder
-// tokens with depth, element, attribute, directive, and token-size enforcement.
-type xmlNode struct {
-	space    string
-	local    string
-	attrs    []XMLAttr
-	children []*xmlNode
-	text     strings.Builder
-}
-
-func (n *xmlNode) firstChild(space, local string) *xmlNode {
-	for _, c := range n.children {
-		if c.space == space && c.local == local {
-			return c
-		}
-	}
-	return nil
-}
-
-func (n *xmlNode) allChildren(space, local string) []*xmlNode {
-	var out []*xmlNode
-	for _, c := range n.children {
-		if c.space == space && c.local == local {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-func (n *xmlNode) childText(space, local string) *string {
-	c := n.firstChild(space, local)
-	if c == nil {
-		return nil
-	}
-	s := c.text.String()
-	return &s
-}
-
-func (n *xmlNode) attr(name string) *string {
-	for _, a := range n.attrs {
-		if a.Name == name {
-			v := a.Value
-			return &v
-		}
-	}
-	return nil
-}
-
-func (r *Reader) parseBounded(src io.Reader, limits Limits) (*Document, error) {
-	dec := xml.NewDecoder(src)
-	dec.Strict = true
-	// Empty Entity map ensures only the 5 standard XML predefined entities
-	// (&lt;, &gt;, &amp;, &apos;, &quot;) and numeric character references are expanded.
-	dec.Entity = map[string]string{}
-
-	var stack []*xmlNode
-	var root *xmlNode
-	elements := 0
-
-	for {
-		tok, err := dec.Token()
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				break
-			}
-			if errors.Is(err, ErrInputTooLarge) {
-				return nil, err
-			}
-			return nil, fmt.Errorf("%w: %v", ErrMalformedXML, err)
-		}
-
-		switch t := tok.(type) {
-		case xml.Directive:
-			// Reject DOCTYPE, ENTITY, ATTLIST, ELEMENT, NOTATION directives to
-			// prevent DTD/XXE/entity expansion attacks.
-			return nil, fmt.Errorf("%w: XML directive <!%s...> is not permitted", ErrUnsafeXML, firstWord(string(t)))
-
-		case xml.ProcInst:
-			if len(t.Target)+len(t.Inst) > limits.MaxTokenBytes {
-				return nil, fmt.Errorf("%w: processing instruction exceeds %d bytes", ErrTokenTooLarge, limits.MaxTokenBytes)
-			}
-
-		case xml.Comment:
-			if len(t) > limits.MaxTokenBytes {
-				return nil, fmt.Errorf("%w: comment exceeds %d bytes", ErrTokenTooLarge, limits.MaxTokenBytes)
-			}
-
-		case xml.StartElement:
-			elements++
-			if elements > limits.MaxElements {
-				return nil, fmt.Errorf("%w: more than %d elements", ErrElementLimitExceeded, limits.MaxElements)
-			}
-			if len(stack)+1 > limits.MaxDepth {
-				return nil, fmt.Errorf("%w: depth exceeds %d", ErrDepthLimitExceeded, limits.MaxDepth)
-			}
-			if len(t.Attr) > limits.MaxAttributes {
-				return nil, fmt.Errorf("%w: element %s has %d attributes (limit %d)", ErrAttributeLimitExceeded, t.Name.Local, len(t.Attr), limits.MaxAttributes)
-			}
-
-			if len(t.Name.Local) > limits.MaxTokenBytes {
-				return nil, fmt.Errorf("%w: element name exceeds %d bytes", ErrTokenTooLarge, limits.MaxTokenBytes)
-			}
-			var attrs []XMLAttr
-			for _, a := range t.Attr {
-				// Skip xmlns namespace declarations from model attribute slices.
-				if a.Name.Space == "xmlns" || (a.Name.Space == "" && a.Name.Local == "xmlns") {
-					continue
-				}
-				if len(a.Name.Local)+len(a.Value) > limits.MaxTokenBytes {
-					return nil, fmt.Errorf("%w: attribute %s exceeds %d bytes", ErrTokenTooLarge, a.Name.Local, limits.MaxTokenBytes)
-				}
-				attrs = append(attrs, XMLAttr{Name: a.Name.Local, Value: a.Value})
-			}
-
-			node := &xmlNode{
-				space: t.Name.Space,
-				local: t.Name.Local,
-				attrs: attrs,
-			}
-
-			if len(stack) == 0 {
-				if root != nil {
-					return nil, fmt.Errorf("%w: multiple root elements", ErrMalformedXML)
-				}
-				root = node
-			} else {
-				parent := stack[len(stack)-1]
-				parent.children = append(parent.children, node)
-			}
-			stack = append(stack, node)
-
-		case xml.CharData:
-			if len(stack) == 0 {
-				if len(bytes.TrimSpace(t)) > 0 {
-					return nil, fmt.Errorf("%w: unexpected character data outside root element", ErrMalformedXML)
-				}
-				continue
-			}
-			top := stack[len(stack)-1]
-			if top.text.Len()+len(t) > limits.MaxTokenBytes {
-				return nil, fmt.Errorf("%w: text content of %s exceeds %d bytes", ErrTokenTooLarge, top.local, limits.MaxTokenBytes)
-			}
-			top.text.Write(t)
-
-		case xml.EndElement:
-			if len(stack) == 0 {
-				return nil, fmt.Errorf("%w: unexpected closing tag </%s>", ErrMalformedXML, t.Name.Local)
-			}
-			stack = stack[:len(stack)-1]
-		}
-	}
-
-	if root == nil {
-		return nil, fmt.Errorf("%w: empty XML document", ErrMalformedXML)
-	}
-	if len(stack) != 0 {
-		return nil, fmt.Errorf("%w: unclosed XML element", ErrMalformedXML)
-	}
-
 	switch {
 	case root.space == NamespaceInvoice && root.local == "Invoice":
-		inv, err := decodeInvoiceNode(root)
+		header, err := decodeHeader(root, "InvoiceTypeCode")
 		if err != nil {
 			return nil, err
 		}
-		return &Document{Kind: DocumentInvoice, Invoice: inv}, nil
-
+		lines, err := decodeLines(root, "InvoiceLine", "InvoicedQuantity")
+		if err != nil {
+			return nil, err
+		}
+		invoices := make([]*InvoiceLine, 0, len(lines))
+		for _, line := range lines {
+			invoices = append(invoices, line.invoiceLine())
+		}
+		return &Document{Kind: DocumentInvoice, Invoice: header.invoice(invoices)}, nil
 	case root.space == NamespaceCreditNote && root.local == "CreditNote":
-		cn, err := decodeCreditNoteNode(root)
+		header, err := decodeHeader(root, "CreditNoteTypeCode")
 		if err != nil {
 			return nil, err
 		}
-		return &Document{Kind: DocumentCreditNote, CreditNote: cn}, nil
-
+		lines, err := decodeLines(root, "CreditNoteLine", "CreditedQuantity")
+		if err != nil {
+			return nil, err
+		}
+		notes := make([]*CreditNoteLine, 0, len(lines))
+		for _, line := range lines {
+			notes = append(notes, line.creditNoteLine())
+		}
+		return &Document{Kind: DocumentCreditNote, CreditNote: header.creditNote(notes)}, nil
 	case root.space == NamespaceDebitNote && root.local == "DebitNote":
-		dn, err := decodeDebitNoteNode(root)
+		header, err := decodeHeader(root, "DebitNoteTypeCode")
 		if err != nil {
 			return nil, err
 		}
-		return &Document{Kind: DocumentDebitNote, DebitNote: dn}, nil
-
+		// A debit note has cac:RequestedMonetaryTotal; PHP throws a TypeError there.
+		if header.legalMonetaryTotal == nil {
+			if total := root.child(NamespaceCAC, "RequestedMonetaryTotal"); total != nil {
+				decoded, err := decodeLegalMonetaryTotal(total)
+				if err != nil {
+					return nil, err
+				}
+				header.legalMonetaryTotal = decoded
+			}
+		}
+		lines, err := decodeLines(root, "DebitNoteLine", "DebitedQuantity")
+		if err != nil {
+			return nil, err
+		}
+		notes := make([]*DebitNoteLine, 0, len(lines))
+		for _, line := range lines {
+			notes = append(notes, line.debitNoteLine())
+		}
+		return &Document{Kind: DocumentDebitNote, DebitNote: header.debitNote(notes)}, nil
 	default:
-		return nil, fmt.Errorf("%w: {%s}%s", ErrUnsupportedDocument, root.space, root.local)
+		// The element and the namespace of the document are not repeated.
+		return nil, fmt.Errorf("%w: unsupported UBL root element: not an Invoice, a CreditNote or a DebitNote in a UBL namespace", ErrUnsupportedDocument)
 	}
 }
 
-func firstWord(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.IndexAny(s, " \t\r\n["); i > 0 {
-		return s[:i]
+// firstInvalidByte gives the offset of the first byte that is not UTF-8.
+func firstInvalidByte(data []byte) int {
+	for i := 0; i < len(data); {
+		_, size := utf8.DecodeRune(data[i:])
+		if size == 1 && data[i] >= 0x80 {
+			return i
+		}
+		i += size
 	}
-	if len(s) > 16 {
-		return s[:16]
-	}
-	return s
+	return 0
 }
 
-func decodeCommonHeader(root *xmlNode) (*Invoice, error) {
-	inv := &Invoice{
-		UBLVersionID:         root.childText(NamespaceCBC, "UBLVersionID"),
-		CustomizationID:      root.childText(NamespaceCBC, "CustomizationID"),
-		ProfileID:            root.childText(NamespaceCBC, "ProfileID"),
-		ID:                   root.childText(NamespaceCBC, "ID"),
-		DocumentCurrencyCode: root.childText(NamespaceCBC, "DocumentCurrencyCode"),
-		TaxCurrencyCode:      root.childText(NamespaceCBC, "TaxCurrencyCode"),
-		Note:                 root.childText(NamespaceCBC, "Note"),
-		BuyerReference:       root.childText(NamespaceCBC, "BuyerReference"),
-		AccountingCostCode:   root.childText(NamespaceCBC, "AccountingCostCode"),
-	}
+// The typed values. An error names the element and never quotes its text.
 
-	if ci := root.childText(NamespaceCBC, "CopyIndicator"); ci != nil {
-		v := strings.EqualFold(strings.TrimSpace(*ci), "true") || strings.TrimSpace(*ci) == "1"
-		inv.CopyIndicator = &v
+func dateField(n *xmlNode, tag string) (*time.Time, error) {
+	s := n.childText(NamespaceCBC, tag)
+	if s == nil {
+		return nil, nil
 	}
-
-	if s := root.childText(NamespaceCBC, "IssueDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("IssueDate: %w", err)
-		}
-		inv.IssueDate = &t
-	}
-	if s := root.childText(NamespaceCBC, "IssueTime"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLTime(*s)
-		if err != nil {
-			return nil, fmt.Errorf("IssueTime: %w", err)
-		}
-		inv.IssueTime = &t
-	}
-	if s := root.childText(NamespaceCBC, "DueDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("DueDate: %w", err)
-		}
-		inv.DueDate = &t
-	}
-	if s := root.childText(NamespaceCBC, "TaxPointDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("TaxPointDate: %w", err)
-		}
-		inv.TaxPointDate = &t
-	}
-
-	if s := root.childText(NamespaceCBC, "InvoiceTypeCode"); s != nil {
-		n, err := parseIntString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("InvoiceTypeCode: %w", err)
-		}
-		inv.InvoiceTypeCode = &n
-	}
-
-	if n := root.firstChild(NamespaceCAC, "InvoicePeriod"); n != nil {
-		ip, err := decodeInvoicePeriod(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.InvoicePeriod = ip
-	}
-	if n := root.firstChild(NamespaceCAC, "OrderReference"); n != nil {
-		or, err := decodeOrderReference(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.OrderReference = or
-	}
-	if n := root.firstChild(NamespaceCAC, "BillingReference"); n != nil {
-		br, err := decodeBillingReference(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.BillingReference = br
-	}
-	if n := root.firstChild(NamespaceCAC, "ContractDocumentReference"); n != nil {
-		inv.ContractDocumentReference = &ContractDocumentReference{ID: n.childText(NamespaceCBC, "ID")}
-	}
-	if n := root.firstChild(NamespaceCAC, "DespatchDocumentReference"); n != nil {
-		inv.DespatchDocumentReference = &DespatchDocumentReference{ID: n.childText(NamespaceCBC, "ID")}
-	}
-	if n := root.firstChild(NamespaceCAC, "ReceiptDocumentReference"); n != nil {
-		inv.ReceiptDocumentReference = &ReceiptDocumentReference{ID: n.childText(NamespaceCBC, "ID")}
-	}
-	for _, n := range root.allChildren(NamespaceCAC, "AdditionalDocumentReference") {
-		inv.AdditionalDocumentReferences = append(inv.AdditionalDocumentReferences, decodeAdditionalDocumentReference(n))
-	}
-	if n := root.firstChild(NamespaceCAC, "OriginatorDocumentReference"); n != nil {
-		inv.OriginatorDocumentReference = &OriginatorDocumentReference{ID: n.childText(NamespaceCBC, "ID")}
-	}
-	if n := root.firstChild(NamespaceCAC, "ProjectReference"); n != nil {
-		inv.ProjectReference = &ProjectReference{ID: n.childText(NamespaceCBC, "ID")}
-	}
-	if n := root.firstChild(NamespaceCAC, "AccountingSupplierParty"); n != nil {
-		inv.AccountingSupplierParty = decodeAccountingParty(n)
-	}
-	if n := root.firstChild(NamespaceCAC, "AccountingCustomerParty"); n != nil {
-		inv.AccountingCustomerParty = decodeAccountingParty(n)
-	}
-	if n := root.firstChild(NamespaceCAC, "PayeeParty"); n != nil {
-		inv.PayeeParty = decodePayeeParty(n)
-	}
-	if n := root.firstChild(NamespaceCAC, "Delivery"); n != nil {
-		del, err := decodeDelivery(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.Delivery = del
-	}
-	for _, n := range root.allChildren(NamespaceCAC, "PaymentMeans") {
-		pm, err := decodePaymentMeans(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.PaymentMeans = append(inv.PaymentMeans, pm)
-	}
-	if n := root.firstChild(NamespaceCAC, "PaymentTerms"); n != nil {
-		pt, err := decodePaymentTerms(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.PaymentTerms = pt
-	}
-	for _, n := range root.allChildren(NamespaceCAC, "AllowanceCharge") {
-		ac, err := decodeAllowanceCharge(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.AllowanceCharges = append(inv.AllowanceCharges, ac)
-	}
-	if n := root.firstChild(NamespaceCAC, "TaxTotal"); n != nil {
-		tt, err := decodeTaxTotal(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.TaxTotal = tt
-	}
-	if n := root.firstChild(NamespaceCAC, "LegalMonetaryTotal"); n != nil {
-		lmt, err := decodeLegalMonetaryTotal(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.LegalMonetaryTotal = lmt
-	} else if n := root.firstChild(NamespaceCAC, "RequestedMonetaryTotal"); n != nil {
-		lmt, err := decodeLegalMonetaryTotal(n)
-		if err != nil {
-			return nil, err
-		}
-		inv.LegalMonetaryTotal = lmt
-	}
-
-	return inv, nil
-}
-
-func decodeInvoiceNode(root *xmlNode) (*Invoice, error) {
-	inv, err := decodeCommonHeader(root)
+	t, err := parseUBLDate(*s)
 	if err != nil {
+		return nil, fmt.Errorf("%w: cbc:%s is not a date", ErrInvalidDate, tag)
+	}
+	return &t, nil
+}
+
+func timeField(n *xmlNode, tag string) (*time.Time, error) {
+	s := n.childText(NamespaceCBC, tag)
+	if s == nil {
+		return nil, nil
+	}
+	t, err := parseUBLTime(*s)
+	if err != nil {
+		return nil, fmt.Errorf("%w: cbc:%s is not a time", ErrInvalidDate, tag)
+	}
+	return &t, nil
+}
+
+// numberField reads cbc:tag as an exact decimal. Text that is not a decimal number is an error where
+// PHP's floatval reads the start of it or zero.
+func numberField(n *xmlNode, tag string) (*Decimal, error) {
+	s := n.childText(NamespaceCBC, tag)
+	if s == nil {
+		return nil, nil
+	}
+	v, err := ParseDecimal(*s)
+	if err != nil {
+		return nil, fmt.Errorf("%w: cbc:%s is not a decimal number", ErrInvalidNumber, tag)
+	}
+	return &v, nil
+}
+
+// integerField reads cbc:tag as a whole number, with XML whitespace around it.
+func integerField(n *xmlNode, tag string) (*int, error) {
+	s := n.childText(NamespaceCBC, tag)
+	if s == nil {
+		return nil, nil
+	}
+	v, err := strconv.Atoi(strings.Trim(*s, " \t\n\r"))
+	if err != nil {
+		return nil, fmt.Errorf("%w: cbc:%s is not a whole number", ErrMalformedXML, tag)
+	}
+	return &v, nil
+}
+
+// boolField reads cbc:tag as a boolean of XML Schema: true, false, 1 or 0, with whitespace around
+// it. Other text is an error where PHP takes any other non-empty text as true. An empty element reads
+// as absent.
+func boolField(n *xmlNode, tag string) (*bool, error) {
+	s := n.childText(NamespaceCBC, tag)
+	if s == nil {
+		return nil, nil
+	}
+	switch strings.Trim(*s, " \t\n\r") {
+	case "true", "1":
+		v := true
+		return &v, nil
+	case "false", "0":
+		v := false
+		return &v, nil
+	default:
+		return nil, fmt.Errorf("%w: cbc:%s is not true or false", ErrMalformedXML, tag)
+	}
+}
+
+// attrString gives the attribute when the element has it.
+func attrString(n *xmlNode, name string) *string {
+	if n == nil {
+		return nil
+	}
+	return n.attr(name)
+}
+
+func attrsOf(n *xmlNode) []XMLAttr {
+	if n == nil {
+		return nil
+	}
+	if len(n.attrs) == 0 {
+		return []XMLAttr{}
+	}
+	return append([]XMLAttr(nil), n.attrs...)
+}
+
+// decodeHeader reads the elements the three kinds of document have in common; typeCodeTag names the
+// element with the type code of the kind.
+func decodeHeader(root *xmlNode, typeCodeTag string) (docHeader, error) {
+	h := docHeader{}
+	var err error
+	h.ublVersionID = root.childText(NamespaceCBC, "UBLVersionID")
+	h.customizationID = root.childText(NamespaceCBC, "CustomizationID")
+	h.profileID = root.childText(NamespaceCBC, "ProfileID")
+	h.id = root.childText(NamespaceCBC, "ID")
+	if h.copyIndicator, err = boolField(root, "CopyIndicator"); err != nil {
+		return h, err
+	}
+	if h.issueDate, err = dateField(root, "IssueDate"); err != nil {
+		return h, err
+	}
+	if h.issueTime, err = timeField(root, "IssueTime"); err != nil {
+		return h, err
+	}
+	if h.dueDate, err = dateField(root, "DueDate"); err != nil {
+		return h, err
+	}
+	if h.typeCode, err = integerField(root, typeCodeTag); err != nil {
+		return h, err
+	}
+	h.note = root.childText(NamespaceCBC, "Note")
+	if h.taxPointDate, err = dateField(root, "TaxPointDate"); err != nil {
+		return h, err
+	}
+	h.documentCurrencyCode = root.childText(NamespaceCBC, "DocumentCurrencyCode")
+	h.taxCurrencyCode = root.childText(NamespaceCBC, "TaxCurrencyCode")
+	h.accountingCostCode = root.childText(NamespaceCBC, "AccountingCostCode")
+	h.buyerReference = root.childText(NamespaceCBC, "BuyerReference")
+	if n := root.child(NamespaceCAC, "InvoicePeriod"); n != nil {
+		if h.invoicePeriod, err = decodeInvoicePeriod(n); err != nil {
+			return h, err
+		}
+	}
+	if n := root.child(NamespaceCAC, "OrderReference"); n != nil {
+		if h.orderReference, err = decodeOrderReference(n); err != nil {
+			return h, err
+		}
+	}
+	if n := root.child(NamespaceCAC, "BillingReference"); n != nil {
+		if h.billingReference, err = decodeBillingReference(n); err != nil {
+			return h, err
+		}
+	}
+	if n := root.child(NamespaceCAC, "ContractDocumentReference"); n != nil {
+		h.contractDocumentReference = &ContractDocumentReference{ID: n.childText(NamespaceCBC, "ID")}
+	}
+	if n := root.child(NamespaceCAC, "DespatchDocumentReference"); n != nil {
+		h.despatchDocumentReference = &DespatchDocumentReference{ID: n.childText(NamespaceCBC, "ID")}
+	}
+	if n := root.child(NamespaceCAC, "ReceiptDocumentReference"); n != nil {
+		h.receiptDocumentReference = &ReceiptDocumentReference{ID: n.childText(NamespaceCBC, "ID")}
+	}
+	for _, n := range root.childrenNamed(NamespaceCAC, "AdditionalDocumentReference") {
+		h.additionalDocumentReference = append(h.additionalDocumentReference, decodeAdditionalDocumentReference(n))
+	}
+	if n := root.child(NamespaceCAC, "OriginatorDocumentReference"); n != nil {
+		h.originatorDocumentReference = &OriginatorDocumentReference{ID: n.childText(NamespaceCBC, "ID")}
+	}
+	if n := root.child(NamespaceCAC, "ProjectReference"); n != nil {
+		h.projectReference = &ProjectReference{ID: n.childText(NamespaceCBC, "ID")}
+	}
+	if n := root.child(NamespaceCAC, "AccountingSupplierParty"); n != nil {
+		h.accountingSupplierParty = decodeAccountingParty(n)
+	}
+	if n := root.child(NamespaceCAC, "AccountingCustomerParty"); n != nil {
+		h.accountingCustomerParty = decodeAccountingParty(n)
+	}
+	if n := root.child(NamespaceCAC, "PayeeParty"); n != nil {
+		h.payeeParty = decodePayeeParty(n)
+	}
+	if n := root.child(NamespaceCAC, "Delivery"); n != nil {
+		if h.delivery, err = decodeDelivery(n); err != nil {
+			return h, err
+		}
+	}
+	for _, n := range root.childrenNamed(NamespaceCAC, "PaymentMeans") {
+		means, err := decodePaymentMeans(n)
+		if err != nil {
+			return h, err
+		}
+		h.paymentMeans = append(h.paymentMeans, means)
+	}
+	if n := root.child(NamespaceCAC, "PaymentTerms"); n != nil {
+		if h.paymentTerms, err = decodePaymentTerms(n); err != nil {
+			return h, err
+		}
+	}
+	for _, n := range root.childrenNamed(NamespaceCAC, "AllowanceCharge") {
+		charge, err := decodeAllowanceCharge(n)
+		if err != nil {
+			return h, err
+		}
+		h.allowanceCharges = append(h.allowanceCharges, charge)
+	}
+	// Of more than one cac:TaxTotal, the first whose amount is in the document currency is the one
+	// when the document names its currency, and otherwise the first. PHP keeps the first whatever its
+	// currency.
+	if total := taxTotalOf(root); total != nil {
+		if h.taxTotal, err = decodeTaxTotal(total); err != nil {
+			return h, err
+		}
+	}
+	if n := root.child(NamespaceCAC, "LegalMonetaryTotal"); n != nil {
+		if h.legalMonetaryTotal, err = decodeLegalMonetaryTotal(n); err != nil {
+			return h, err
+		}
+	}
+	return h, nil
+}
+
+func taxTotalOf(root *xmlNode) *xmlNode {
+	totals := root.childrenNamed(NamespaceCAC, "TaxTotal")
+	if currency := root.childText(NamespaceCBC, "DocumentCurrencyCode"); currency != nil {
+		for _, total := range totals {
+			if amount := total.child(NamespaceCBC, "TaxAmount"); amount != nil {
+				if at, ok := amount.attrValue("currencyID"); ok && at == *currency {
+					return total
+				}
+			}
+		}
+	}
+	if len(totals) == 0 {
+		return nil
+	}
+	return totals[0]
+}
+
+func decodeLines(root *xmlNode, lineTag, quantityTag string) ([]lineData, error) {
+	nodes := root.childrenNamed(NamespaceCAC, lineTag)
+	lines := make([]lineData, 0, len(nodes))
+	for _, node := range nodes {
+		line, err := decodeLine(node, quantityTag)
+		if err != nil {
+			return nil, err
+		}
+		lines = append(lines, line)
+	}
+	return lines, nil
+}
+
+func decodeLine(n *xmlNode, quantityTag string) (lineData, error) {
+	line := lineData{
+		id:                 n.childText(NamespaceCBC, "ID"),
+		note:               n.childText(NamespaceCBC, "Note"),
+		accountingCostCode: n.childText(NamespaceCBC, "AccountingCostCode"),
+		accountingCost:     n.childText(NamespaceCBC, "AccountingCost"),
+	}
+	var err error
+	if quantity := n.child(NamespaceCBC, quantityTag); quantity != nil {
+		if line.quantity, err = numberField(n, quantityTag); err != nil {
+			return line, err
+		}
+		line.unitCode = quantity.attr("unitCode")
+		line.unitCodeListID = quantity.attr("unitCodeListID")
+	}
+	// The unit of a quantity is an attribute in UBL 2.1; the element is read when it is missing.
+	if line.unitCode == nil {
+		line.unitCode = n.childText(NamespaceCBC, "UnitCode")
+	}
+	if line.unitCodeListID == nil {
+		line.unitCodeListID = n.childText(NamespaceCBC, "UnitCodeListID")
+	}
+	if line.lineExtensionAmount, err = numberField(n, "LineExtensionAmount"); err != nil {
+		return line, err
+	}
+	if period := n.child(NamespaceCAC, "InvoicePeriod"); period != nil {
+		if line.invoicePeriod, err = decodeInvoicePeriod(period); err != nil {
+			return line, err
+		}
+	}
+	if reference := n.child(NamespaceCAC, "OrderLineReference"); reference != nil {
+		line.orderLineReference = &OrderLineReference{LineID: reference.childText(NamespaceCBC, "LineID")}
+	}
+	for _, charge := range n.childrenNamed(NamespaceCAC, "AllowanceCharge") {
+		decoded, err := decodeAllowanceCharge(charge)
+		if err != nil {
+			return line, err
+		}
+		line.allowanceCharges = append(line.allowanceCharges, decoded)
+	}
+	if total := n.child(NamespaceCAC, "TaxTotal"); total != nil {
+		if line.taxTotal, err = decodeTaxTotal(total); err != nil {
+			return line, err
+		}
+	}
+	if item := n.child(NamespaceCAC, "Item"); item != nil {
+		if line.item, err = decodeItem(item); err != nil {
+			return line, err
+		}
+	}
+	if price := n.child(NamespaceCAC, "Price"); price != nil {
+		if line.price, err = decodePrice(price); err != nil {
+			return line, err
+		}
+	}
+	return line, nil
+}
+
+func (l lineData) invoiceLine() *InvoiceLine {
+	return &InvoiceLine{
+		ID: l.id, InvoicedQuantity: l.quantity, LineExtensionAmount: l.lineExtensionAmount, UnitCode: l.unitCode,
+		UnitCodeListID: l.unitCodeListID, TaxTotal: l.taxTotal, InvoicePeriod: l.invoicePeriod,
+		OrderLineReference: l.orderLineReference, Note: l.note, Item: l.item, Price: l.price,
+		AccountingCostCode: l.accountingCostCode, AccountingCost: l.accountingCost, AllowanceCharges: l.allowanceCharges,
+	}
+}
+
+func (l lineData) creditNoteLine() *CreditNoteLine {
+	return &CreditNoteLine{
+		ID: l.id, CreditedQuantity: l.quantity, LineExtensionAmount: l.lineExtensionAmount, UnitCode: l.unitCode,
+		UnitCodeListID: l.unitCodeListID, TaxTotal: l.taxTotal, InvoicePeriod: l.invoicePeriod,
+		OrderLineReference: l.orderLineReference, Note: l.note, Item: l.item, Price: l.price,
+		AccountingCostCode: l.accountingCostCode, AccountingCost: l.accountingCost, AllowanceCharges: l.allowanceCharges,
+	}
+}
+
+func (l lineData) debitNoteLine() *DebitNoteLine {
+	return &DebitNoteLine{
+		ID: l.id, DebitedQuantity: l.quantity, LineExtensionAmount: l.lineExtensionAmount, UnitCode: l.unitCode,
+		UnitCodeListID: l.unitCodeListID, TaxTotal: l.taxTotal, InvoicePeriod: l.invoicePeriod,
+		OrderLineReference: l.orderLineReference, Note: l.note, Item: l.item, Price: l.price,
+		AccountingCostCode: l.accountingCostCode, AccountingCost: l.accountingCost, AllowanceCharges: l.allowanceCharges,
+	}
+}
+
+func decodeInvoicePeriod(n *xmlNode) (*InvoicePeriod, error) {
+	period := &InvoicePeriod{}
+	var err error
+	if period.StartDate, err = dateField(n, "StartDate"); err != nil {
 		return nil, err
 	}
-	for _, ln := range root.allChildren(NamespaceCAC, "InvoiceLine") {
-		line, err := decodeInvoiceLine(ln)
-		if err != nil {
-			return nil, err
-		}
-		inv.InvoiceLines = append(inv.InvoiceLines, line)
-	}
-	return inv, nil
-}
-
-func decodeCreditNoteNode(root *xmlNode) (*CreditNote, error) {
-	base, err := decodeCommonHeader(root)
-	if err != nil {
+	if period.EndDate, err = dateField(n, "EndDate"); err != nil {
 		return nil, err
 	}
-	typeCode := base.InvoiceTypeCode
-	if s := root.childText(NamespaceCBC, "CreditNoteTypeCode"); s != nil {
-		n, err := parseIntString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("CreditNoteTypeCode: %w", err)
-		}
-		typeCode = &n
-	}
-	var lines []*CreditNoteLine
-	for _, ln := range root.allChildren(NamespaceCAC, "CreditNoteLine") {
-		l, err := decodeCreditNoteLine(ln)
-		if err != nil {
-			return nil, err
-		}
-		lines = append(lines, l)
-	}
-	return &CreditNote{
-		UBLVersionID:                   base.UBLVersionID,
-		CustomizationID:                base.CustomizationID,
-		ProfileID:                      base.ProfileID,
-		ID:                             base.ID,
-		CopyIndicator:                  base.CopyIndicator,
-		IssueDate:                      base.IssueDate,
-		IssueTime:                      base.IssueTime,
-		DueDate:                        base.DueDate,
-		CreditNoteTypeCode:             typeCode,
-		Note:                           base.Note,
-		TaxPointDate:                   base.TaxPointDate,
-		DocumentCurrencyCode:           base.DocumentCurrencyCode,
-		TaxCurrencyCode:                base.TaxCurrencyCode,
-		AccountingCostCode:             base.AccountingCostCode,
-		BuyerReference:                 base.BuyerReference,
-		InvoicePeriod:                  base.InvoicePeriod,
-		OrderReference:                 base.OrderReference,
-		BillingReference:               base.BillingReference,
-		ContractDocumentReference:      base.ContractDocumentReference,
-		DespatchDocumentReference:      base.DespatchDocumentReference,
-		ReceiptDocumentReference:       base.ReceiptDocumentReference,
-		AdditionalDocumentReferences:   base.AdditionalDocumentReferences,
-		OriginatorDocumentReference:    base.OriginatorDocumentReference,
-		ProjectReference:               base.ProjectReference,
-		AccountingSupplierParty:        base.AccountingSupplierParty,
-		AccountingCustomerParty:        base.AccountingCustomerParty,
-		AccountingCustomerPartyContact: base.AccountingCustomerPartyContact,
-		PayeeParty:                     base.PayeeParty,
-		Delivery:                       base.Delivery,
-		PaymentMeans:                   base.PaymentMeans,
-		PaymentTerms:                   base.PaymentTerms,
-		AllowanceCharges:               base.AllowanceCharges,
-		TaxTotal:                       base.TaxTotal,
-		LegalMonetaryTotal:             base.LegalMonetaryTotal,
-		CreditNoteLines:                lines,
-	}, nil
-}
-
-func decodeDebitNoteNode(root *xmlNode) (*DebitNote, error) {
-	base, err := decodeCommonHeader(root)
-	if err != nil {
+	if period.DescriptionCode, err = integerField(n, "DescriptionCode"); err != nil {
 		return nil, err
 	}
-	var lines []*DebitNoteLine
-	for _, ln := range root.allChildren(NamespaceCAC, "DebitNoteLine") {
-		l, err := decodeDebitNoteLine(ln)
-		if err != nil {
-			return nil, err
-		}
-		lines = append(lines, l)
+	return period, nil
+}
+
+func decodeOrderReference(n *xmlNode) (*OrderReference, error) {
+	order := &OrderReference{
+		ID:           n.childText(NamespaceCBC, "ID"),
+		SalesOrderID: n.childText(NamespaceCBC, "SalesOrderID"),
 	}
-	return &DebitNote{
-		UBLVersionID:                   base.UBLVersionID,
-		CustomizationID:                base.CustomizationID,
-		ProfileID:                      base.ProfileID,
-		ID:                             base.ID,
-		CopyIndicator:                  base.CopyIndicator,
-		IssueDate:                      base.IssueDate,
-		IssueTime:                      base.IssueTime,
-		DueDate:                        base.DueDate,
-		DebitNoteTypeCode:              base.InvoiceTypeCode,
-		Note:                           base.Note,
-		TaxPointDate:                   base.TaxPointDate,
-		DocumentCurrencyCode:           base.DocumentCurrencyCode,
-		TaxCurrencyCode:                base.TaxCurrencyCode,
-		AccountingCostCode:             base.AccountingCostCode,
-		BuyerReference:                 base.BuyerReference,
-		InvoicePeriod:                  base.InvoicePeriod,
-		OrderReference:                 base.OrderReference,
-		BillingReference:               base.BillingReference,
-		ContractDocumentReference:      base.ContractDocumentReference,
-		DespatchDocumentReference:      base.DespatchDocumentReference,
-		ReceiptDocumentReference:       base.ReceiptDocumentReference,
-		AdditionalDocumentReferences:   base.AdditionalDocumentReferences,
-		OriginatorDocumentReference:    base.OriginatorDocumentReference,
-		ProjectReference:               base.ProjectReference,
-		AccountingSupplierParty:        base.AccountingSupplierParty,
-		AccountingCustomerParty:        base.AccountingCustomerParty,
-		AccountingCustomerPartyContact: base.AccountingCustomerPartyContact,
-		PayeeParty:                     base.PayeeParty,
-		Delivery:                       base.Delivery,
-		PaymentMeans:                   base.PaymentMeans,
-		PaymentTerms:                   base.PaymentTerms,
-		AllowanceCharges:               base.AllowanceCharges,
-		TaxTotal:                       base.TaxTotal,
-		LegalMonetaryTotal:             base.LegalMonetaryTotal,
-		DebitNoteLines:                 lines,
-	}, nil
+	var err error
+	if order.IssueDate, err = dateField(n, "IssueDate"); err != nil {
+		return nil, err
+	}
+	return order, nil
+}
+
+func decodeBillingReference(n *xmlNode) (*BillingReference, error) {
+	br := &BillingReference{}
+	reference := n.child(NamespaceCAC, "InvoiceDocumentReference")
+	if reference == nil {
+		return br, nil
+	}
+	ref := &InvoiceDocumentReference{OriginalInvoiceID: reference.childText(NamespaceCBC, "ID")}
+	var err error
+	if ref.IssueDate, err = dateField(reference, "IssueDate"); err != nil {
+		return nil, err
+	}
+	br.InvoiceDocumentReference = ref
+	return br, nil
+}
+
+func decodeAdditionalDocumentReference(n *xmlNode) *AdditionalDocumentReference {
+	reference := &AdditionalDocumentReference{
+		ID:                  n.childText(NamespaceCBC, "ID"),
+		DocumentType:        n.childText(NamespaceCBC, "DocumentType"),
+		DocumentTypeCode:    n.childText(NamespaceCBC, "DocumentTypeCode"),
+		DocumentDescription: n.childText(NamespaceCBC, "DocumentDescription"),
+	}
+	if attachment := n.child(NamespaceCAC, "Attachment"); attachment != nil {
+		reference.Attachment = decodeAttachment(attachment)
+	}
+	return reference
+}
+
+// decodeAttachment keeps an embedded attachment as its base64 text until DecodedBytes is called. The
+// reader never opens a file for an attachment.
+func decodeAttachment(n *xmlNode) *Attachment {
+	a := &Attachment{}
+	if embedded := n.child(NamespaceCBC, "EmbeddedDocumentBinaryObject"); embedded != nil {
+		a.Base64Content = embedded.textOf()
+		a.FileName = embedded.attr("filename")
+		a.MimeType = embedded.attr("mimeCode")
+	}
+	if external := n.child(NamespaceCAC, "ExternalReference"); external != nil {
+		a.ExternalReference = external.childText(NamespaceCBC, "URI")
+	}
+	return a
+}
+
+// DecodedBytes gives the bytes of an embedded attachment. The base64 text is refused when it is not
+// base64; an error names the reason and never the text.
+func (a *Attachment) DecodedBytes() ([]byte, error) {
+	if a == nil || a.Base64Content == nil {
+		return nil, nil
+	}
+	return decodeBase64(*a.Base64Content)
 }
 
 func decodeAccountingParty(n *xmlNode) *AccountingParty {
 	ap := &AccountingParty{
 		SupplierAssignedAccountID: n.childText(NamespaceCBC, "SupplierAssignedAccountID"),
 	}
-	if p := n.firstChild(NamespaceCAC, "Party"); p != nil {
+	if p := n.child(NamespaceCAC, "Party"); p != nil {
 		ap.Party = decodeParty(p)
 	}
-	if c := n.firstChild(NamespaceCAC, "AccountingContact"); c != nil {
+	if c := n.child(NamespaceCAC, "AccountingContact"); c != nil {
 		ap.AccountingContact = decodeContact(c)
 	}
 	return ap
@@ -787,59 +757,55 @@ func decodeAccountingParty(n *xmlNode) *AccountingParty {
 
 func decodeParty(n *xmlNode) *Party {
 	p := &Party{}
-	if ep := n.firstChild(NamespaceCBC, "EndpointID"); ep != nil {
-		v := ep.text.String()
-		p.EndpointID = &v
-		p.EndpointIDSchemeID = ep.attr("schemeID")
+	if endpoint := n.child(NamespaceCBC, "EndpointID"); endpoint != nil {
+		p.EndpointID = endpoint.textOf()
+		p.EndpointIDSchemeID = endpoint.attr("schemeID")
 	}
-	if pi := n.firstChild(NamespaceCAC, "PartyIdentification"); pi != nil {
-		if idNode := pi.firstChild(NamespaceCBC, "ID"); idNode != nil {
-			v := idNode.text.String()
-			p.PartyIdentificationID = &v
-			p.PartyIdentificationSchemeID = idNode.attr("schemeID")
-			p.PartyIdentificationSchemeName = idNode.attr("schemeName")
+	if identification := n.child(NamespaceCAC, "PartyIdentification"); identification != nil {
+		if id := identification.child(NamespaceCBC, "ID"); id != nil {
+			p.PartyIdentificationID = id.textOf()
+			p.PartyIdentificationSchemeID = id.attr("schemeID")
+			p.PartyIdentificationSchemeName = id.attr("schemeName")
 		}
 	}
-	if pn := n.firstChild(NamespaceCAC, "PartyName"); pn != nil {
-		p.Name = pn.childText(NamespaceCBC, "Name")
+	if name := n.child(NamespaceCAC, "PartyName"); name != nil {
+		p.Name = name.childText(NamespaceCBC, "Name")
 	}
-	if pa := n.firstChild(NamespaceCAC, "PostalAddress"); pa != nil {
-		p.PostalAddress = decodeAddress(pa)
+	if address := n.child(NamespaceCAC, "PostalAddress"); address != nil {
+		p.PostalAddress = decodeAddress(address)
 	}
-	if pl := n.firstChild(NamespaceCAC, "PhysicalLocation"); pl != nil {
-		if addr := pl.firstChild(NamespaceCAC, "Address"); addr != nil {
-			p.PhysicalLocation = decodeAddress(addr)
+	if location := n.child(NamespaceCAC, "PhysicalLocation"); location != nil {
+		if address := location.child(NamespaceCAC, "Address"); address != nil {
+			p.PhysicalLocation = decodeAddress(address)
 		}
 	}
-	if pts := n.firstChild(NamespaceCAC, "PartyTaxScheme"); pts != nil {
-		p.PartyTaxScheme = decodePartyTaxScheme(pts)
+	if scheme := n.child(NamespaceCAC, "PartyTaxScheme"); scheme != nil {
+		p.PartyTaxScheme = decodePartyTaxScheme(scheme)
 	}
-	if le := n.firstChild(NamespaceCAC, "PartyLegalEntity"); le != nil {
-		p.LegalEntity = decodeLegalEntity(le)
+	if entity := n.child(NamespaceCAC, "PartyLegalEntity"); entity != nil {
+		p.LegalEntity = decodeLegalEntity(entity)
 	}
-	if c := n.firstChild(NamespaceCAC, "Contact"); c != nil {
-		p.Contact = decodeContact(c)
+	if contact := n.child(NamespaceCAC, "Contact"); contact != nil {
+		p.Contact = decodeContact(contact)
 	}
 	return p
 }
 
 func decodePayeeParty(n *xmlNode) *PayeeParty {
 	p := &PayeeParty{}
-	if pi := n.firstChild(NamespaceCAC, "PartyIdentification"); pi != nil {
-		if idNode := pi.firstChild(NamespaceCBC, "ID"); idNode != nil {
-			v := idNode.text.String()
-			p.PartyIdentificationID = &v
-			p.PartyIdentificationSchemeID = idNode.attr("schemeID")
+	if identification := n.child(NamespaceCAC, "PartyIdentification"); identification != nil {
+		if id := identification.child(NamespaceCBC, "ID"); id != nil {
+			p.PartyIdentificationID = id.textOf()
+			p.PartyIdentificationSchemeID = id.attr("schemeID")
 		}
 	}
-	if pn := n.firstChild(NamespaceCAC, "PartyName"); pn != nil {
-		p.PartyName = pn.childText(NamespaceCBC, "Name")
+	if name := n.child(NamespaceCAC, "PartyName"); name != nil {
+		p.PartyName = name.childText(NamespaceCBC, "Name")
 	}
-	if le := n.firstChild(NamespaceCAC, "PartyLegalEntity"); le != nil {
-		if cid := le.firstChild(NamespaceCBC, "CompanyID"); cid != nil {
-			v := cid.text.String()
-			p.PartyLegalEntityCompanyID = &v
-			p.PartyLegalEntityCompanySchemeID = cid.attr("schemeID")
+	if entity := n.child(NamespaceCAC, "PartyLegalEntity"); entity != nil {
+		if id := entity.child(NamespaceCBC, "CompanyID"); id != nil {
+			p.PartyLegalEntityCompanyID = id.textOf()
+			p.PartyLegalEntityCompanySchemeID = id.attr("schemeID")
 		}
 	}
 	return p
@@ -854,10 +820,10 @@ func decodeAddress(n *xmlNode) *Address {
 		PostalZone:           n.childText(NamespaceCBC, "PostalZone"),
 		CountrySubentity:     n.childText(NamespaceCBC, "CountrySubentity"),
 	}
-	for _, al := range n.allChildren(NamespaceCAC, "AddressLine") {
-		a.AddressLines = append(a.AddressLines, &AddressLine{Line: al.childText(NamespaceCBC, "Line")})
+	for _, line := range n.childrenNamed(NamespaceCAC, "AddressLine") {
+		a.AddressLines = append(a.AddressLines, &AddressLine{Line: line.childText(NamespaceCBC, "Line")})
 	}
-	if c := n.firstChild(NamespaceCAC, "Country"); c != nil {
+	if c := n.child(NamespaceCAC, "Country"); c != nil {
 		a.Country = decodeCountry(c)
 	}
 	return a
@@ -865,9 +831,8 @@ func decodeAddress(n *xmlNode) *Address {
 
 func decodeCountry(n *xmlNode) *Country {
 	c := &Country{}
-	if id := n.firstChild(NamespaceCBC, "IdentificationCode"); id != nil {
-		v := id.text.String()
-		c.IdentificationCode = &v
+	if id := n.child(NamespaceCBC, "IdentificationCode"); id != nil {
+		c.IdentificationCode = id.textOf()
 		c.ListID = id.attr("listID")
 	}
 	return c
@@ -887,19 +852,13 @@ func decodeLegalEntity(n *xmlNode) *LegalEntity {
 	le := &LegalEntity{
 		RegistrationName: n.childText(NamespaceCBC, "RegistrationName"),
 	}
-	if cid := n.firstChild(NamespaceCBC, "CompanyID"); cid != nil {
-		v := cid.text.String()
-		le.CompanyID = &v
-		if len(cid.attrs) > 0 {
-			le.CompanyIDAttributes = append([]XMLAttr(nil), cid.attrs...)
-		}
+	if id := n.child(NamespaceCBC, "CompanyID"); id != nil {
+		le.CompanyID = id.textOf()
+		le.CompanyIDAttributes = attrsOf(id)
 	}
-	if clf := n.firstChild(NamespaceCBC, "CompanyLegalForm"); clf != nil {
-		v := clf.text.String()
-		le.CompanyLegalForm = &v
-		if len(clf.attrs) > 0 {
-			le.CompanyLegalFormAttributes = append([]XMLAttr(nil), clf.attrs...)
-		}
+	if form := n.child(NamespaceCBC, "CompanyLegalForm"); form != nil {
+		le.CompanyLegalForm = form.textOf()
+		le.CompanyLegalFormAttributes = attrsOf(form)
 	}
 	return le
 }
@@ -909,7 +868,7 @@ func decodePartyTaxScheme(n *xmlNode) *PartyTaxScheme {
 		RegistrationName: n.childText(NamespaceCBC, "RegistrationName"),
 		CompanyID:        n.childText(NamespaceCBC, "CompanyID"),
 	}
-	if ts := n.firstChild(NamespaceCAC, "TaxScheme"); ts != nil {
+	if ts := n.child(NamespaceCAC, "TaxScheme"); ts != nil {
 		pts.TaxScheme = decodeTaxScheme(ts)
 	}
 	return pts
@@ -926,20 +885,17 @@ func decodeTaxScheme(n *xmlNode) *TaxScheme {
 
 func decodeDelivery(n *xmlNode) (*Delivery, error) {
 	d := &Delivery{}
-	if s := n.childText(NamespaceCBC, "ActualDeliveryDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("ActualDeliveryDate: %w", err)
-		}
-		d.ActualDeliveryDate = &t
+	var err error
+	if d.ActualDeliveryDate, err = dateField(n, "ActualDeliveryDate"); err != nil {
+		return nil, err
 	}
-	if dl := n.firstChild(NamespaceCAC, "DeliveryLocation"); dl != nil {
-		if addr := dl.firstChild(NamespaceCAC, "Address"); addr != nil {
-			d.DeliveryLocation = decodeAddress(addr)
+	if location := n.child(NamespaceCAC, "DeliveryLocation"); location != nil {
+		if address := location.child(NamespaceCAC, "Address"); address != nil {
+			d.DeliveryLocation = decodeAddress(address)
 		}
 	}
-	if dp := n.firstChild(NamespaceCAC, "DeliveryParty"); dp != nil {
-		d.DeliveryParty = decodeParty(dp)
+	if party := n.child(NamespaceCAC, "DeliveryParty"); party != nil {
+		d.DeliveryParty = decodeParty(party)
 	}
 	return d, nil
 }
@@ -950,99 +906,75 @@ func decodePaymentMeans(n *xmlNode) (*PaymentMeans, error) {
 		InstructionNote: n.childText(NamespaceCBC, "InstructionNote"),
 		PaymentID:       n.childText(NamespaceCBC, "PaymentID"),
 	}
-	if code := n.firstChild(NamespaceCBC, "PaymentMeansCode"); code != nil {
-		v := code.text.String()
-		pm.PaymentMeansCode = &v
-		if len(code.attrs) > 0 {
-			pm.PaymentMeansCodeAttributes = append([]XMLAttr(nil), code.attrs...)
-		} else {
-			pm.PaymentMeansCodeAttributes = []XMLAttr{}
-		}
+	if code := n.child(NamespaceCBC, "PaymentMeansCode"); code != nil {
+		pm.PaymentMeansCode = code.textOf()
+		pm.PaymentMeansCodeAttributes = attrsOf(code)
 	}
-	if s := n.childText(NamespaceCBC, "PaymentDueDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("PaymentDueDate: %w", err)
-		}
-		pm.PaymentDueDate = &t
+	var err error
+	if pm.PaymentDueDate, err = dateField(n, "PaymentDueDate"); err != nil {
+		return nil, err
 	}
-	if pfa := n.firstChild(NamespaceCAC, "PayeeFinancialAccount"); pfa != nil {
-		pm.PayeeFinancialAccount = decodePayeeFinancialAccount(pfa)
+	if account := n.child(NamespaceCAC, "PayeeFinancialAccount"); account != nil {
+		pm.PayeeFinancialAccount = decodePayeeFinancialAccount(account)
 	}
-	if mand := n.firstChild(NamespaceCAC, "PaymentMandate"); mand != nil {
-		pm.PaymentMandate = decodePaymentMandate(mand)
+	if mandate := n.child(NamespaceCAC, "PaymentMandate"); mandate != nil {
+		pm.PaymentMandate = decodePaymentMandate(mandate)
 	}
 	return pm, nil
 }
 
 func decodePayeeFinancialAccount(n *xmlNode) *PayeeFinancialAccount {
-	pfa := &PayeeFinancialAccount{
+	account := &PayeeFinancialAccount{
 		ID:   n.childText(NamespaceCBC, "ID"),
 		Name: n.childText(NamespaceCBC, "Name"),
 	}
-	if fib := n.firstChild(NamespaceCAC, "FinancialInstitutionBranch"); fib != nil {
-		pfa.FinancialInstitutionBranch = &FinancialInstitutionBranch{
-			ID: fib.childText(NamespaceCBC, "ID"),
-		}
+	if branch := n.child(NamespaceCAC, "FinancialInstitutionBranch"); branch != nil {
+		account.FinancialInstitutionBranch = &FinancialInstitutionBranch{ID: branch.childText(NamespaceCBC, "ID")}
 	}
-	return pfa
+	return account
 }
 
+// decodePaymentMandate reads the account of a mandate under the name the schema has for it and under
+// the one PHP writes.
 func decodePaymentMandate(n *xmlNode) *PaymentMandate {
-	pm := &PaymentMandate{
-		ID: n.childText(NamespaceCBC, "ID"),
+	mandate := &PaymentMandate{ID: n.childText(NamespaceCBC, "ID")}
+	account := n.child(NamespaceCAC, "PayerFinancialAccount")
+	if account == nil {
+		account = n.child(NamespaceCAC, "PayeeFinancialAccount")
 	}
-	if pfa := n.firstChild(NamespaceCAC, "PayeeFinancialAccount"); pfa != nil {
-		pm.PayeeFinancialAccount = decodePayeeFinancialAccount(pfa)
+	if account != nil {
+		mandate.PayeeFinancialAccount = decodePayeeFinancialAccount(account)
 	}
-	return pm
+	return mandate
 }
 
 func decodePaymentTerms(n *xmlNode) (*PaymentTerms, error) {
-	pt := &PaymentTerms{
-		Note: n.childText(NamespaceCBC, "Note"),
+	terms := &PaymentTerms{Note: n.childText(NamespaceCBC, "Note")}
+	var err error
+	if terms.SettlementDiscountPercent, err = numberField(n, "SettlementDiscountPercent"); err != nil {
+		return nil, err
 	}
-	if s := n.childText(NamespaceCBC, "SettlementDiscountPercent"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("SettlementDiscountPercent: %w", err)
-		}
-		pt.SettlementDiscountPercent = &v
+	if terms.Amount, err = numberField(n, "Amount"); err != nil {
+		return nil, err
 	}
-	if s := n.childText(NamespaceCBC, "Amount"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("PaymentTerms.Amount: %w", err)
-		}
-		pt.Amount = &v
-	}
-	if sp := n.firstChild(NamespaceCAC, "SettlementPeriod"); sp != nil {
-		decoded, err := decodeSettlementPeriod(sp)
-		if err != nil {
+	if period := n.child(NamespaceCAC, "SettlementPeriod"); period != nil {
+		if terms.SettlementPeriod, err = decodeSettlementPeriod(period); err != nil {
 			return nil, err
 		}
-		pt.SettlementPeriod = decoded
 	}
-	return pt, nil
+	return terms, nil
 }
 
 func decodeSettlementPeriod(n *xmlNode) (*SettlementPeriod, error) {
-	sp := &SettlementPeriod{}
-	if s := n.childText(NamespaceCBC, "StartDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("SettlementPeriod.StartDate: %w", err)
-		}
-		sp.StartDate = &t
+	period := &SettlementPeriod{}
+	var err error
+	if period.StartDate, err = dateField(n, "StartDate"); err != nil {
+		return nil, err
 	}
-	if s := n.childText(NamespaceCBC, "EndDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("SettlementPeriod.EndDate: %w", err)
-		}
-		sp.EndDate = &t
+	if period.EndDate, err = dateField(n, "EndDate"); err != nil {
+		return nil, err
 	}
-	return sp, nil
+	return period, nil
 }
 
 func decodeAllowanceCharge(n *xmlNode) (*AllowanceCharge, error) {
@@ -1050,309 +982,132 @@ func decodeAllowanceCharge(n *xmlNode) (*AllowanceCharge, error) {
 		AllowanceChargeReasonCode: n.childText(NamespaceCBC, "AllowanceChargeReasonCode"),
 		AllowanceChargeReason:     n.childText(NamespaceCBC, "AllowanceChargeReason"),
 	}
-	if ci := n.childText(NamespaceCBC, "ChargeIndicator"); ci != nil {
-		ac.ChargeIndicator = strings.TrimSpace(*ci) == "true"
+	// cbc:ChargeIndicator is a boolean of XML Schema, and the schema requires the element. PHP reads
+	// a charge only from the text `true`, and an allowance when it is missing.
+	indicator, err := boolField(n, "ChargeIndicator")
+	if err != nil {
+		return nil, err
 	}
-	if s := n.childText(NamespaceCBC, "MultiplierFactorNumeric"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("MultiplierFactorNumeric: %w", err)
-		}
-		ac.MultiplierFactorNumeric = &v
+	if indicator == nil {
+		return nil, fmt.Errorf("%w: cac:AllowanceCharge has no cbc:ChargeIndicator, which the UBL 2.1 schema requires", ErrMalformedXML)
 	}
-	if s := n.childText(NamespaceCBC, "BaseAmount"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("BaseAmount: %w", err)
-		}
-		ac.BaseAmount = &v
+	ac.ChargeIndicator = *indicator
+	if ac.MultiplierFactorNumeric, err = numberField(n, "MultiplierFactorNumeric"); err != nil {
+		return nil, err
 	}
-	if s := n.childText(NamespaceCBC, "Amount"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("AllowanceCharge.Amount: %w", err)
-		}
-		ac.Amount = &v
+	if ac.BaseAmount, err = numberField(n, "BaseAmount"); err != nil {
+		return nil, err
 	}
-	if tc := n.firstChild(NamespaceCAC, "TaxCategory"); tc != nil {
-		decoded, err := decodeTaxCategory(tc)
-		if err != nil {
+	if ac.Amount, err = numberField(n, "Amount"); err != nil {
+		return nil, err
+	}
+	if category := n.child(NamespaceCAC, "TaxCategory"); category != nil {
+		if ac.TaxCategory, err = decodeTaxCategory(category); err != nil {
 			return nil, err
 		}
-		ac.TaxCategory = decoded
 	}
 	return ac, nil
 }
 
 func decodeTaxTotal(n *xmlNode) (*TaxTotal, error) {
-	tt := &TaxTotal{}
-	if s := n.childText(NamespaceCBC, "TaxAmount"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("TaxAmount: %w", err)
-		}
-		tt.TaxAmount = &v
+	total := &TaxTotal{}
+	var err error
+	if total.TaxAmount, err = numberField(n, "TaxAmount"); err != nil {
+		return nil, err
 	}
-	for _, st := range n.allChildren(NamespaceCAC, "TaxSubtotal") {
-		decoded, err := decodeTaxSubTotal(st)
+	for _, subtotal := range n.childrenNamed(NamespaceCAC, "TaxSubtotal") {
+		decoded, err := decodeTaxSubTotal(subtotal)
 		if err != nil {
 			return nil, err
 		}
-		tt.TaxSubTotals = append(tt.TaxSubTotals, decoded)
+		total.TaxSubTotals = append(total.TaxSubTotals, decoded)
 	}
-	return tt, nil
+	return total, nil
 }
 
 func decodeTaxSubTotal(n *xmlNode) (*TaxSubTotal, error) {
-	st := &TaxSubTotal{}
-	if s := n.childText(NamespaceCBC, "TaxableAmount"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("TaxableAmount: %w", err)
-		}
-		st.TaxableAmount = &v
+	subtotal := &TaxSubTotal{}
+	var err error
+	if subtotal.TaxableAmount, err = numberField(n, "TaxableAmount"); err != nil {
+		return nil, err
 	}
-	if s := n.childText(NamespaceCBC, "TaxAmount"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("TaxSubTotal.TaxAmount: %w", err)
-		}
-		st.TaxAmount = &v
+	if subtotal.TaxAmount, err = numberField(n, "TaxAmount"); err != nil {
+		return nil, err
 	}
-	if s := n.childText(NamespaceCBC, "Percent"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("TaxSubTotal.Percent: %w", err)
-		}
-		st.Percent = &v
+	if subtotal.Percent, err = numberField(n, "Percent"); err != nil {
+		return nil, err
 	}
-	if tc := n.firstChild(NamespaceCAC, "TaxCategory"); tc != nil {
-		decoded, err := decodeTaxCategory(tc)
-		if err != nil {
+	if category := n.child(NamespaceCAC, "TaxCategory"); category != nil {
+		if subtotal.TaxCategory, err = decodeTaxCategory(category); err != nil {
 			return nil, err
 		}
-		st.TaxCategory = decoded
 	}
-	return st, nil
+	return subtotal, nil
 }
 
 func decodeTaxCategory(n *xmlNode) (*TaxCategory, error) {
-	tc := &TaxCategory{
+	category := &TaxCategory{
 		Name:                   n.childText(NamespaceCBC, "Name"),
 		TaxExemptionReason:     n.childText(NamespaceCBC, "TaxExemptionReason"),
 		TaxExemptionReasonCode: n.childText(NamespaceCBC, "TaxExemptionReasonCode"),
 	}
-	if id := n.firstChild(NamespaceCBC, "ID"); id != nil {
-		v := id.text.String()
-		tc.ID = &v
-		if len(id.attrs) > 0 {
-			tc.IDAttributes = append([]XMLAttr(nil), id.attrs...)
-		} else {
-			tc.IDAttributes = []XMLAttr{}
-		}
+	var err error
+	if id := n.child(NamespaceCBC, "ID"); id != nil {
+		category.ID = id.textOf()
+		category.IDAttributes = attrsOf(id)
 	}
-	if s := n.childText(NamespaceCBC, "Percent"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("TaxCategory.Percent: %w", err)
-		}
-		tc.Percent = &v
+	if category.Percent, err = numberField(n, "Percent"); err != nil {
+		return nil, err
 	}
-	if ts := n.firstChild(NamespaceCAC, "TaxScheme"); ts != nil {
-		tc.TaxScheme = decodeTaxScheme(ts)
+	if scheme := n.child(NamespaceCAC, "TaxScheme"); scheme != nil {
+		category.TaxScheme = decodeTaxScheme(scheme)
 	}
-	return tc, nil
+	return category, nil
 }
 
 func decodeClassifiedTaxCategory(n *xmlNode) (*ClassifiedTaxCategory, error) {
-	ctc := &ClassifiedTaxCategory{
+	category := &ClassifiedTaxCategory{
 		Name:                   n.childText(NamespaceCBC, "Name"),
 		TaxExemptionReason:     n.childText(NamespaceCBC, "TaxExemptionReason"),
 		TaxExemptionReasonCode: n.childText(NamespaceCBC, "TaxExemptionReasonCode"),
 	}
-	if id := n.firstChild(NamespaceCBC, "ID"); id != nil {
-		v := id.text.String()
-		ctc.ID = &v
-		ctc.SchemeID = id.attr("schemeID")
-		ctc.SchemeName = id.attr("schemeName")
+	var err error
+	if id := n.child(NamespaceCBC, "ID"); id != nil {
+		category.ID = id.textOf()
+		category.SchemeID = id.attr("schemeID")
+		category.SchemeName = id.attr("schemeName")
 	}
-	if s := n.childText(NamespaceCBC, "Percent"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("ClassifiedTaxCategory.Percent: %w", err)
-		}
-		ctc.Percent = &v
+	if category.Percent, err = numberField(n, "Percent"); err != nil {
+		return nil, err
 	}
-	if ts := n.firstChild(NamespaceCAC, "TaxScheme"); ts != nil {
-		ctc.TaxScheme = decodeTaxScheme(ts)
+	if scheme := n.child(NamespaceCAC, "TaxScheme"); scheme != nil {
+		category.TaxScheme = decodeTaxScheme(scheme)
 	}
-	return ctc, nil
+	return category, nil
 }
 
 func decodeLegalMonetaryTotal(n *xmlNode) (*LegalMonetaryTotal, error) {
-	lmt := &LegalMonetaryTotal{}
-	pairs := []struct {
-		tag string
-		dst **float64
+	total := &LegalMonetaryTotal{}
+	var err error
+	fields := []struct {
+		tag    string
+		target **Decimal
 	}{
-		{"LineExtensionAmount", &lmt.LineExtensionAmount},
-		{"TaxExclusiveAmount", &lmt.TaxExclusiveAmount},
-		{"TaxInclusiveAmount", &lmt.TaxInclusiveAmount},
-		{"AllowanceTotalAmount", &lmt.AllowanceTotalAmount},
-		{"ChargeTotalAmount", &lmt.ChargeTotalAmount},
-		{"PrepaidAmount", &lmt.PrepaidAmount},
-		{"PayableRoundingAmount", &lmt.PayableRoundingAmount},
-		{"PayableAmount", &lmt.PayableAmount},
+		{"LineExtensionAmount", &total.LineExtensionAmount},
+		{"TaxExclusiveAmount", &total.TaxExclusiveAmount},
+		{"TaxInclusiveAmount", &total.TaxInclusiveAmount},
+		{"AllowanceTotalAmount", &total.AllowanceTotalAmount},
+		{"ChargeTotalAmount", &total.ChargeTotalAmount},
+		{"PrepaidAmount", &total.PrepaidAmount},
+		{"PayableRoundingAmount", &total.PayableRoundingAmount},
+		{"PayableAmount", &total.PayableAmount},
 	}
-	for _, p := range pairs {
-		if s := n.childText(NamespaceCBC, p.tag); s != nil {
-			v, err := parseFloatString(*s)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", p.tag, err)
-			}
-			*p.dst = &v
+	for _, field := range fields {
+		if *field.target, err = numberField(n, field.tag); err != nil {
+			return nil, err
 		}
 	}
-	return lmt, nil
-}
-
-func decodeLineCommon(n *xmlNode, qtyTag string) (lineAdapter, error) {
-	l := lineAdapter{
-		id:                 n.childText(NamespaceCBC, "ID"),
-		note:               n.childText(NamespaceCBC, "Note"),
-		accountingCostCode: n.childText(NamespaceCBC, "AccountingCostCode"),
-		accountingCost:     n.childText(NamespaceCBC, "AccountingCost"),
-	}
-	if qn := n.firstChild(NamespaceCBC, qtyTag); qn != nil {
-		v, err := parseFloatString(qn.text.String())
-		if err != nil {
-			return l, fmt.Errorf("%s: %w", qtyTag, err)
-		}
-		l.quantity = &v
-		l.unitCode = qn.attr("unitCode")
-		l.unitCodeListID = qn.attr("unitCodeListID")
-	}
-	if l.unitCode == nil {
-		l.unitCode = n.childText(NamespaceCBC, "UnitCode")
-	}
-	if l.unitCodeListID == nil {
-		l.unitCodeListID = n.childText(NamespaceCBC, "UnitCodeListID")
-	}
-	if s := n.childText(NamespaceCBC, "LineExtensionAmount"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return l, fmt.Errorf("LineExtensionAmount: %w", err)
-		}
-		l.lineExtensionAmount = &v
-	}
-	if ip := n.firstChild(NamespaceCAC, "InvoicePeriod"); ip != nil {
-		decoded, err := decodeInvoicePeriod(ip)
-		if err != nil {
-			return l, err
-		}
-		l.invoicePeriod = decoded
-	}
-	if olr := n.firstChild(NamespaceCAC, "OrderLineReference"); olr != nil {
-		l.orderLineReference = &OrderLineReference{LineID: olr.childText(NamespaceCBC, "LineID")}
-	}
-	for _, ac := range n.allChildren(NamespaceCAC, "AllowanceCharge") {
-		decoded, err := decodeAllowanceCharge(ac)
-		if err != nil {
-			return l, err
-		}
-		l.allowanceCharges = append(l.allowanceCharges, decoded)
-	}
-	if tt := n.firstChild(NamespaceCAC, "TaxTotal"); tt != nil {
-		decoded, err := decodeTaxTotal(tt)
-		if err != nil {
-			return l, err
-		}
-		l.taxTotal = decoded
-	}
-	if item := n.firstChild(NamespaceCAC, "Item"); item != nil {
-		decoded, err := decodeItem(item)
-		if err != nil {
-			return l, err
-		}
-		l.item = decoded
-	}
-	if price := n.firstChild(NamespaceCAC, "Price"); price != nil {
-		decoded, err := decodePrice(price)
-		if err != nil {
-			return l, err
-		}
-		l.price = decoded
-	}
-	return l, nil
-}
-
-func decodeInvoiceLine(n *xmlNode) (*InvoiceLine, error) {
-	l, err := decodeLineCommon(n, "InvoicedQuantity")
-	if err != nil {
-		return nil, err
-	}
-	return &InvoiceLine{
-		ID:                  l.id,
-		InvoicedQuantity:    l.quantity,
-		LineExtensionAmount: l.lineExtensionAmount,
-		UnitCode:            l.unitCode,
-		UnitCodeListID:      l.unitCodeListID,
-		TaxTotal:            l.taxTotal,
-		InvoicePeriod:       l.invoicePeriod,
-		OrderLineReference:  l.orderLineReference,
-		Note:                l.note,
-		Item:                l.item,
-		Price:               l.price,
-		AccountingCostCode:  l.accountingCostCode,
-		AccountingCost:      l.accountingCost,
-		AllowanceCharges:    l.allowanceCharges,
-	}, nil
-}
-
-func decodeCreditNoteLine(n *xmlNode) (*CreditNoteLine, error) {
-	l, err := decodeLineCommon(n, "CreditedQuantity")
-	if err != nil {
-		return nil, err
-	}
-	return &CreditNoteLine{
-		ID:                  l.id,
-		CreditedQuantity:    l.quantity,
-		LineExtensionAmount: l.lineExtensionAmount,
-		UnitCode:            l.unitCode,
-		UnitCodeListID:      l.unitCodeListID,
-		TaxTotal:            l.taxTotal,
-		InvoicePeriod:       l.invoicePeriod,
-		OrderLineReference:  l.orderLineReference,
-		Note:                l.note,
-		Item:                l.item,
-		Price:               l.price,
-		AccountingCostCode:  l.accountingCostCode,
-		AccountingCost:      l.accountingCost,
-		AllowanceCharges:    l.allowanceCharges,
-	}, nil
-}
-
-func decodeDebitNoteLine(n *xmlNode) (*DebitNoteLine, error) {
-	l, err := decodeLineCommon(n, "DebitedQuantity")
-	if err != nil {
-		return nil, err
-	}
-	return &DebitNoteLine{
-		ID:                  l.id,
-		DebitedQuantity:     l.quantity,
-		LineExtensionAmount: l.lineExtensionAmount,
-		UnitCode:            l.unitCode,
-		UnitCodeListID:      l.unitCodeListID,
-		TaxTotal:            l.taxTotal,
-		InvoicePeriod:       l.invoicePeriod,
-		OrderLineReference:  l.orderLineReference,
-		Note:                l.note,
-		Item:                l.item,
-		Price:               l.price,
-		AccountingCostCode:  l.accountingCostCode,
-		AccountingCost:      l.accountingCost,
-		AllowanceCharges:    l.allowanceCharges,
-	}, nil
+	return total, nil
 }
 
 func decodeItem(n *xmlNode) (*Item, error) {
@@ -1360,190 +1115,191 @@ func decodeItem(n *xmlNode) (*Item, error) {
 		Description: n.childText(NamespaceCBC, "Description"),
 		Name:        n.childText(NamespaceCBC, "Name"),
 	}
-	if b := n.firstChild(NamespaceCAC, "BuyersItemIdentification"); b != nil {
-		item.BuyersItemIdentification = b.childText(NamespaceCBC, "ID")
+	if identification := n.child(NamespaceCAC, "BuyersItemIdentification"); identification != nil {
+		item.BuyersItemIdentification = identification.childText(NamespaceCBC, "ID")
 	}
-	if s := n.firstChild(NamespaceCAC, "SellersItemIdentification"); s != nil {
-		item.SellersItemIdentification = s.childText(NamespaceCBC, "ID")
+	if identification := n.child(NamespaceCAC, "SellersItemIdentification"); identification != nil {
+		item.SellersItemIdentification = identification.childText(NamespaceCBC, "ID")
 	}
-	if std := n.firstChild(NamespaceCAC, "StandardItemIdentification"); std != nil {
-		if id := std.firstChild(NamespaceCBC, "ID"); id != nil {
-			v := id.text.String()
-			item.StandardItemIdentification = &v
-			if len(id.attrs) > 0 {
-				item.StandardItemIdentificationAttributes = append([]XMLAttr(nil), id.attrs...)
-			}
+	if identification := n.child(NamespaceCAC, "StandardItemIdentification"); identification != nil {
+		if id := identification.child(NamespaceCBC, "ID"); id != nil {
+			item.StandardItemIdentification = id.textOf()
+			item.StandardItemIdentificationAttributes = attrsOf(id)
 		}
 	}
-	if oc := n.firstChild(NamespaceCAC, "OriginCountry"); oc != nil {
-		item.OriginCountry = decodeCountry(oc)
+	if country := n.child(NamespaceCAC, "OriginCountry"); country != nil {
+		item.OriginCountry = decodeCountry(country)
 	}
-	if cc := n.firstChild(NamespaceCAC, "CommodityClassification"); cc != nil {
-		item.CommodityClassification = decodeCommodityClassification(cc)
+	if classification := n.child(NamespaceCAC, "CommodityClassification"); classification != nil {
+		item.CommodityClassification = decodeCommodityClassification(classification)
 	}
-	if ctc := n.firstChild(NamespaceCAC, "ClassifiedTaxCategory"); ctc != nil {
-		decoded, err := decodeClassifiedTaxCategory(ctc)
-		if err != nil {
+	var err error
+	if category := n.child(NamespaceCAC, "ClassifiedTaxCategory"); category != nil {
+		if item.ClassifiedTaxCategory, err = decodeClassifiedTaxCategory(category); err != nil {
 			return nil, err
 		}
-		item.ClassifiedTaxCategory = decoded
 	}
-	for _, prop := range n.allChildren(NamespaceCAC, "AdditionalItemProperty") {
+	for _, property := range n.childrenNamed(NamespaceCAC, "AdditionalItemProperty") {
 		item.AdditionalItemProperties = append(item.AdditionalItemProperties, &AdditionalItemProperty{
-			Name:  prop.childText(NamespaceCBC, "Name"),
-			Value: prop.childText(NamespaceCBC, "Value"),
+			Name:  property.childText(NamespaceCBC, "Name"),
+			Value: property.childText(NamespaceCBC, "Value"),
 		})
 	}
 	return item, nil
 }
 
+// decodeCommodityClassification reads cbc:ItemClassificationCode, or the legacy cbc:CommodityCode.
 func decodeCommodityClassification(n *xmlNode) *CommodityClassification {
-	codeNode := n.firstChild(NamespaceCBC, "ItemClassificationCode")
-	if codeNode == nil {
-		codeNode = n.firstChild(NamespaceCBC, "CommodityCode")
+	code := n.child(NamespaceCBC, "ItemClassificationCode")
+	if code == nil {
+		code = n.child(NamespaceCBC, "CommodityCode")
 	}
-	if codeNode == nil {
+	if code == nil {
 		return &CommodityClassification{}
 	}
-	v := codeNode.text.String()
+	value := code.text
 	return &CommodityClassification{
-		ItemClassificationCode:          &v,
-		ItemClassificationListID:        codeNode.attr("listID"),
-		ItemClassificationListVersionID: codeNode.attr("listVersionID"),
+		ItemClassificationCode:          &value,
+		ItemClassificationListID:        code.attr("listID"),
+		ItemClassificationListVersionID: code.attr("listVersionID"),
 	}
 }
 
 func decodePrice(n *xmlNode) (*Price, error) {
-	p := &Price{}
-	if s := n.childText(NamespaceCBC, "PriceAmount"); s != nil {
-		v, err := parseFloatString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("PriceAmount: %w", err)
-		}
-		p.PriceAmount = &v
+	price := &Price{}
+	var err error
+	if price.PriceAmount, err = numberField(n, "PriceAmount"); err != nil {
+		return nil, err
 	}
-	if bq := n.firstChild(NamespaceCBC, "BaseQuantity"); bq != nil {
-		v, err := parseFloatString(bq.text.String())
-		if err != nil {
-			return nil, fmt.Errorf("BaseQuantity: %w", err)
-		}
-		p.BaseQuantity = &v
-		p.UnitCode = bq.attr("unitCode")
-		p.UnitCodeListID = bq.attr("unitCodeListID")
-	}
-	if ac := n.firstChild(NamespaceCAC, "AllowanceCharge"); ac != nil {
-		decoded, err := decodeAllowanceCharge(ac)
-		if err != nil {
+	if quantity := n.child(NamespaceCBC, "BaseQuantity"); quantity != nil {
+		if price.BaseQuantity, err = numberField(n, "BaseQuantity"); err != nil {
 			return nil, err
 		}
-		p.AllowanceCharge = decoded
+		price.UnitCode = quantity.attr("unitCode")
+		price.UnitCodeListID = quantity.attr("unitCodeListID")
 	}
-	return p, nil
-}
-
-func decodeInvoicePeriod(n *xmlNode) (*InvoicePeriod, error) {
-	ip := &InvoicePeriod{}
-	if s := n.childText(NamespaceCBC, "StartDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("InvoicePeriod.StartDate: %w", err)
+	if charge := n.child(NamespaceCAC, "AllowanceCharge"); charge != nil {
+		if price.AllowanceCharge, err = decodeAllowanceCharge(charge); err != nil {
+			return nil, err
 		}
-		ip.StartDate = &t
 	}
-	if s := n.childText(NamespaceCBC, "EndDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("InvoicePeriod.EndDate: %w", err)
-		}
-		ip.EndDate = &t
-	}
-	if s := n.childText(NamespaceCBC, "DescriptionCode"); s != nil {
-		v, err := parseIntString(*s)
-		if err != nil {
-			return nil, fmt.Errorf("InvoicePeriod.DescriptionCode: %w", err)
-		}
-		ip.DescriptionCode = &v
-	}
-	return ip, nil
+	return price, nil
 }
 
-func decodeOrderReference(n *xmlNode) (*OrderReference, error) {
-	or := &OrderReference{
-		ID:           n.childText(NamespaceCBC, "ID"),
-		SalesOrderID: n.childText(NamespaceCBC, "SalesOrderID"),
+// invoice, creditNote and debitNote give the documents of a decoded header.
+func (h docHeader) invoice(lines []*InvoiceLine) *Invoice {
+	return &Invoice{
+		UBLVersionID:                 h.ublVersionID,
+		CustomizationID:              h.customizationID,
+		ProfileID:                    h.profileID,
+		ID:                           h.id,
+		CopyIndicator:                h.copyIndicator,
+		IssueDate:                    h.issueDate,
+		IssueTime:                    h.issueTime,
+		DueDate:                      h.dueDate,
+		InvoiceTypeCode:              h.typeCode,
+		Note:                         h.note,
+		TaxPointDate:                 h.taxPointDate,
+		DocumentCurrencyCode:         h.documentCurrencyCode,
+		TaxCurrencyCode:              h.taxCurrencyCode,
+		AccountingCostCode:           h.accountingCostCode,
+		BuyerReference:               h.buyerReference,
+		InvoicePeriod:                h.invoicePeriod,
+		OrderReference:               h.orderReference,
+		BillingReference:             h.billingReference,
+		ContractDocumentReference:    h.contractDocumentReference,
+		DespatchDocumentReference:    h.despatchDocumentReference,
+		ReceiptDocumentReference:     h.receiptDocumentReference,
+		AdditionalDocumentReferences: h.additionalDocumentReference,
+		OriginatorDocumentReference:  h.originatorDocumentReference,
+		ProjectReference:             h.projectReference,
+		AccountingSupplierParty:      h.accountingSupplierParty,
+		AccountingCustomerParty:      h.accountingCustomerParty,
+		PayeeParty:                   h.payeeParty,
+		Delivery:                     h.delivery,
+		PaymentMeans:                 h.paymentMeans,
+		PaymentTerms:                 h.paymentTerms,
+		AllowanceCharges:             h.allowanceCharges,
+		TaxTotal:                     h.taxTotal,
+		LegalMonetaryTotal:           h.legalMonetaryTotal,
+		InvoiceLines:                 lines,
 	}
-	if s := n.childText(NamespaceCBC, "IssueDate"); s != nil && strings.TrimSpace(*s) != "" {
-		t, err := parseUBLDate(*s)
-		if err != nil {
-			return nil, fmt.Errorf("OrderReference.IssueDate: %w", err)
-		}
-		or.IssueDate = &t
-	}
-	return or, nil
 }
 
-func decodeBillingReference(n *xmlNode) (*BillingReference, error) {
-	br := &BillingReference{}
-	if idr := n.firstChild(NamespaceCAC, "InvoiceDocumentReference"); idr != nil {
-		ref := &InvoiceDocumentReference{
-			OriginalInvoiceID: idr.childText(NamespaceCBC, "ID"),
-		}
-		if s := idr.childText(NamespaceCBC, "IssueDate"); s != nil && strings.TrimSpace(*s) != "" {
-			t, err := parseUBLDate(*s)
-			if err != nil {
-				return nil, fmt.Errorf("InvoiceDocumentReference.IssueDate: %w", err)
-			}
-			ref.IssueDate = &t
-		}
-		br.InvoiceDocumentReference = ref
+func (h docHeader) creditNote(lines []*CreditNoteLine) *CreditNote {
+	return &CreditNote{
+		UBLVersionID:                 h.ublVersionID,
+		CustomizationID:              h.customizationID,
+		ProfileID:                    h.profileID,
+		ID:                           h.id,
+		CopyIndicator:                h.copyIndicator,
+		IssueDate:                    h.issueDate,
+		IssueTime:                    h.issueTime,
+		DueDate:                      h.dueDate,
+		CreditNoteTypeCode:           h.typeCode,
+		Note:                         h.note,
+		TaxPointDate:                 h.taxPointDate,
+		DocumentCurrencyCode:         h.documentCurrencyCode,
+		TaxCurrencyCode:              h.taxCurrencyCode,
+		AccountingCostCode:           h.accountingCostCode,
+		BuyerReference:               h.buyerReference,
+		InvoicePeriod:                h.invoicePeriod,
+		OrderReference:               h.orderReference,
+		BillingReference:             h.billingReference,
+		ContractDocumentReference:    h.contractDocumentReference,
+		DespatchDocumentReference:    h.despatchDocumentReference,
+		ReceiptDocumentReference:     h.receiptDocumentReference,
+		AdditionalDocumentReferences: h.additionalDocumentReference,
+		OriginatorDocumentReference:  h.originatorDocumentReference,
+		ProjectReference:             h.projectReference,
+		AccountingSupplierParty:      h.accountingSupplierParty,
+		AccountingCustomerParty:      h.accountingCustomerParty,
+		PayeeParty:                   h.payeeParty,
+		Delivery:                     h.delivery,
+		PaymentMeans:                 h.paymentMeans,
+		PaymentTerms:                 h.paymentTerms,
+		AllowanceCharges:             h.allowanceCharges,
+		TaxTotal:                     h.taxTotal,
+		LegalMonetaryTotal:           h.legalMonetaryTotal,
+		CreditNoteLines:              lines,
 	}
-	return br, nil
 }
 
-func decodeAdditionalDocumentReference(n *xmlNode) *AdditionalDocumentReference {
-	adr := &AdditionalDocumentReference{
-		ID:                  n.childText(NamespaceCBC, "ID"),
-		DocumentType:        n.childText(NamespaceCBC, "DocumentType"),
-		DocumentTypeCode:    n.childText(NamespaceCBC, "DocumentTypeCode"),
-		DocumentDescription: n.childText(NamespaceCBC, "DocumentDescription"),
+func (h docHeader) debitNote(lines []*DebitNoteLine) *DebitNote {
+	return &DebitNote{
+		UBLVersionID:                 h.ublVersionID,
+		CustomizationID:              h.customizationID,
+		ProfileID:                    h.profileID,
+		ID:                           h.id,
+		CopyIndicator:                h.copyIndicator,
+		IssueDate:                    h.issueDate,
+		IssueTime:                    h.issueTime,
+		DueDate:                      h.dueDate,
+		DebitNoteTypeCode:            h.typeCode,
+		Note:                         h.note,
+		TaxPointDate:                 h.taxPointDate,
+		DocumentCurrencyCode:         h.documentCurrencyCode,
+		TaxCurrencyCode:              h.taxCurrencyCode,
+		AccountingCostCode:           h.accountingCostCode,
+		BuyerReference:               h.buyerReference,
+		InvoicePeriod:                h.invoicePeriod,
+		OrderReference:               h.orderReference,
+		BillingReference:             h.billingReference,
+		ContractDocumentReference:    h.contractDocumentReference,
+		DespatchDocumentReference:    h.despatchDocumentReference,
+		ReceiptDocumentReference:     h.receiptDocumentReference,
+		AdditionalDocumentReferences: h.additionalDocumentReference,
+		OriginatorDocumentReference:  h.originatorDocumentReference,
+		ProjectReference:             h.projectReference,
+		AccountingSupplierParty:      h.accountingSupplierParty,
+		AccountingCustomerParty:      h.accountingCustomerParty,
+		PayeeParty:                   h.payeeParty,
+		Delivery:                     h.delivery,
+		PaymentMeans:                 h.paymentMeans,
+		PaymentTerms:                 h.paymentTerms,
+		AllowanceCharges:             h.allowanceCharges,
+		TaxTotal:                     h.taxTotal,
+		LegalMonetaryTotal:           h.legalMonetaryTotal,
+		DebitNoteLines:               lines,
 	}
-	if att := n.firstChild(NamespaceCAC, "Attachment"); att != nil {
-		adr.Attachment = decodeAttachment(att)
-	}
-	return adr
-}
-
-func decodeAttachment(n *xmlNode) *Attachment {
-	a := &Attachment{}
-	if emb := n.firstChild(NamespaceCBC, "EmbeddedDocumentBinaryObject"); emb != nil {
-		v := emb.text.String()
-		a.Base64Content = &v
-		a.FileName = emb.attr("filename")
-		a.MimeType = emb.attr("mimeCode")
-	}
-	if ext := n.firstChild(NamespaceCAC, "ExternalReference"); ext != nil {
-		a.ExternalReference = ext.childText(NamespaceCBC, "URI")
-	}
-	return a
-}
-
-func parseFloatString(s string) (float64, error) {
-	s = strings.TrimSpace(s)
-	v, err := strconv.ParseFloat(s, 64)
-	if err != nil {
-		return 0, fmt.Errorf("%w: %q", ErrInvalidNumber, s)
-	}
-	if err := checkFinite("number", v); err != nil {
-		return 0, err
-	}
-	return v, nil
-}
-
-func parseIntString(s string) (int, error) {
-	s = strings.TrimSpace(s)
-	v, err := strconv.Atoi(s)
-	if err != nil {
-		return 0, fmt.Errorf("%w: %q", ErrInvalidNumber, s)
-	}
-	return v, nil
 }

@@ -3,8 +3,6 @@
 package ublinvoice
 
 import (
-	"fmt"
-	"math"
 	"strings"
 	"time"
 )
@@ -31,41 +29,40 @@ func DefaultTaxCategoryIDAttributes() []XMLAttr {
 // Invoice represents an OASIS UBL 2.1 Invoice document, corresponding to
 // NumNum\UBL\Invoice in PHP.
 type Invoice struct {
-	UBLVersionID                   *string
-	CustomizationID                *string
-	ProfileID                      *string
-	ID                             *string
-	CopyIndicator                  *bool
-	IssueDate                      *time.Time
-	IssueTime                      *time.Time
-	DueDate                        *time.Time
-	InvoiceTypeCode                *int
-	Note                           *string
-	TaxPointDate                   *time.Time
-	DocumentCurrencyCode           *string
-	TaxCurrencyCode                *string
-	AccountingCostCode             *string
-	BuyerReference                 *string
-	InvoicePeriod                  *InvoicePeriod
-	OrderReference                 *OrderReference
-	BillingReference               *BillingReference
-	ContractDocumentReference      *ContractDocumentReference
-	DespatchDocumentReference      *DespatchDocumentReference
-	ReceiptDocumentReference       *ReceiptDocumentReference
-	AdditionalDocumentReferences   []*AdditionalDocumentReference
-	OriginatorDocumentReference    *OriginatorDocumentReference
-	ProjectReference               *ProjectReference
-	AccountingSupplierParty        *AccountingParty
-	AccountingCustomerParty        *AccountingParty
-	AccountingCustomerPartyContact *Contact
-	PayeeParty                     *PayeeParty
-	Delivery                       *Delivery
-	PaymentMeans                   []*PaymentMeans
-	PaymentTerms                   *PaymentTerms
-	AllowanceCharges               []*AllowanceCharge
-	TaxTotal                       *TaxTotal
-	LegalMonetaryTotal             *LegalMonetaryTotal
-	InvoiceLines                   []*InvoiceLine
+	UBLVersionID                 *string
+	CustomizationID              *string
+	ProfileID                    *string
+	ID                           *string
+	CopyIndicator                *bool
+	IssueDate                    *time.Time
+	IssueTime                    *time.Time
+	DueDate                      *time.Time
+	InvoiceTypeCode              *int
+	Note                         *string
+	TaxPointDate                 *time.Time
+	DocumentCurrencyCode         *string
+	TaxCurrencyCode              *string
+	AccountingCostCode           *string
+	BuyerReference               *string
+	InvoicePeriod                *InvoicePeriod
+	OrderReference               *OrderReference
+	BillingReference             *BillingReference
+	ContractDocumentReference    *ContractDocumentReference
+	DespatchDocumentReference    *DespatchDocumentReference
+	ReceiptDocumentReference     *ReceiptDocumentReference
+	AdditionalDocumentReferences []*AdditionalDocumentReference
+	OriginatorDocumentReference  *OriginatorDocumentReference
+	ProjectReference             *ProjectReference
+	AccountingSupplierParty      *AccountingParty
+	AccountingCustomerParty      *AccountingParty
+	PayeeParty                   *PayeeParty
+	Delivery                     *Delivery
+	PaymentMeans                 []*PaymentMeans
+	PaymentTerms                 *PaymentTerms
+	AllowanceCharges             []*AllowanceCharge
+	TaxTotal                     *TaxTotal
+	LegalMonetaryTotal           *LegalMonetaryTotal
+	InvoiceLines                 []*InvoiceLine
 }
 
 // NewInvoice constructs an Invoice with the same defaults as PHP's new Invoice():
@@ -113,41 +110,40 @@ func (inv *Invoice) Validate() error {
 // CreditNote represents an OASIS UBL 2.1 CreditNote document, corresponding to
 // NumNum\UBL\CreditNote in PHP.
 type CreditNote struct {
-	UBLVersionID                   *string
-	CustomizationID                *string
-	ProfileID                      *string
-	ID                             *string
-	CopyIndicator                  *bool
-	IssueDate                      *time.Time
-	IssueTime                      *time.Time
-	DueDate                        *time.Time
-	CreditNoteTypeCode             *int
-	Note                           *string
-	TaxPointDate                   *time.Time
-	DocumentCurrencyCode           *string
-	TaxCurrencyCode                *string
-	AccountingCostCode             *string
-	BuyerReference                 *string
-	InvoicePeriod                  *InvoicePeriod
-	OrderReference                 *OrderReference
-	BillingReference               *BillingReference
-	ContractDocumentReference      *ContractDocumentReference
-	DespatchDocumentReference      *DespatchDocumentReference
-	ReceiptDocumentReference       *ReceiptDocumentReference
-	AdditionalDocumentReferences   []*AdditionalDocumentReference
-	OriginatorDocumentReference    *OriginatorDocumentReference
-	ProjectReference               *ProjectReference
-	AccountingSupplierParty        *AccountingParty
-	AccountingCustomerParty        *AccountingParty
-	AccountingCustomerPartyContact *Contact
-	PayeeParty                     *PayeeParty
-	Delivery                       *Delivery
-	PaymentMeans                   []*PaymentMeans
-	PaymentTerms                   *PaymentTerms
-	AllowanceCharges               []*AllowanceCharge
-	TaxTotal                       *TaxTotal
-	LegalMonetaryTotal             *LegalMonetaryTotal
-	CreditNoteLines                []*CreditNoteLine
+	UBLVersionID                 *string
+	CustomizationID              *string
+	ProfileID                    *string
+	ID                           *string
+	CopyIndicator                *bool
+	IssueDate                    *time.Time
+	IssueTime                    *time.Time
+	DueDate                      *time.Time
+	CreditNoteTypeCode           *int
+	Note                         *string
+	TaxPointDate                 *time.Time
+	DocumentCurrencyCode         *string
+	TaxCurrencyCode              *string
+	AccountingCostCode           *string
+	BuyerReference               *string
+	InvoicePeriod                *InvoicePeriod
+	OrderReference               *OrderReference
+	BillingReference             *BillingReference
+	ContractDocumentReference    *ContractDocumentReference
+	DespatchDocumentReference    *DespatchDocumentReference
+	ReceiptDocumentReference     *ReceiptDocumentReference
+	AdditionalDocumentReferences []*AdditionalDocumentReference
+	OriginatorDocumentReference  *OriginatorDocumentReference
+	ProjectReference             *ProjectReference
+	AccountingSupplierParty      *AccountingParty
+	AccountingCustomerParty      *AccountingParty
+	PayeeParty                   *PayeeParty
+	Delivery                     *Delivery
+	PaymentMeans                 []*PaymentMeans
+	PaymentTerms                 *PaymentTerms
+	AllowanceCharges             []*AllowanceCharge
+	TaxTotal                     *TaxTotal
+	LegalMonetaryTotal           *LegalMonetaryTotal
+	CreditNoteLines              []*CreditNoteLine
 }
 
 // NewCreditNote constructs a CreditNote with PHP's defaults: UBLVersionID "2.1",
@@ -193,41 +189,40 @@ func (cn *CreditNote) Validate() error {
 // DebitNote represents an OASIS UBL 2.1 DebitNote document, corresponding to
 // NumNum\UBL\DebitNote in PHP.
 type DebitNote struct {
-	UBLVersionID                   *string
-	CustomizationID                *string
-	ProfileID                      *string
-	ID                             *string
-	CopyIndicator                  *bool
-	IssueDate                      *time.Time
-	IssueTime                      *time.Time
-	DueDate                        *time.Time
-	DebitNoteTypeCode              *int
-	Note                           *string
-	TaxPointDate                   *time.Time
-	DocumentCurrencyCode           *string
-	TaxCurrencyCode                *string
-	AccountingCostCode             *string
-	BuyerReference                 *string
-	InvoicePeriod                  *InvoicePeriod
-	OrderReference                 *OrderReference
-	BillingReference               *BillingReference
-	ContractDocumentReference      *ContractDocumentReference
-	DespatchDocumentReference      *DespatchDocumentReference
-	ReceiptDocumentReference       *ReceiptDocumentReference
-	AdditionalDocumentReferences   []*AdditionalDocumentReference
-	OriginatorDocumentReference    *OriginatorDocumentReference
-	ProjectReference               *ProjectReference
-	AccountingSupplierParty        *AccountingParty
-	AccountingCustomerParty        *AccountingParty
-	AccountingCustomerPartyContact *Contact
-	PayeeParty                     *PayeeParty
-	Delivery                       *Delivery
-	PaymentMeans                   []*PaymentMeans
-	PaymentTerms                   *PaymentTerms
-	AllowanceCharges               []*AllowanceCharge
-	TaxTotal                       *TaxTotal
-	LegalMonetaryTotal             *LegalMonetaryTotal
-	DebitNoteLines                 []*DebitNoteLine
+	UBLVersionID                 *string
+	CustomizationID              *string
+	ProfileID                    *string
+	ID                           *string
+	CopyIndicator                *bool
+	IssueDate                    *time.Time
+	IssueTime                    *time.Time
+	DueDate                      *time.Time
+	DebitNoteTypeCode            *int
+	Note                         *string
+	TaxPointDate                 *time.Time
+	DocumentCurrencyCode         *string
+	TaxCurrencyCode              *string
+	AccountingCostCode           *string
+	BuyerReference               *string
+	InvoicePeriod                *InvoicePeriod
+	OrderReference               *OrderReference
+	BillingReference             *BillingReference
+	ContractDocumentReference    *ContractDocumentReference
+	DespatchDocumentReference    *DespatchDocumentReference
+	ReceiptDocumentReference     *ReceiptDocumentReference
+	AdditionalDocumentReferences []*AdditionalDocumentReference
+	OriginatorDocumentReference  *OriginatorDocumentReference
+	ProjectReference             *ProjectReference
+	AccountingSupplierParty      *AccountingParty
+	AccountingCustomerParty      *AccountingParty
+	PayeeParty                   *PayeeParty
+	Delivery                     *Delivery
+	PaymentMeans                 []*PaymentMeans
+	PaymentTerms                 *PaymentTerms
+	AllowanceCharges             []*AllowanceCharge
+	TaxTotal                     *TaxTotal
+	LegalMonetaryTotal           *LegalMonetaryTotal
+	DebitNoteLines               []*DebitNoteLine
 }
 
 // NewDebitNote constructs a DebitNote with PHP's defaults: UBLVersionID "2.1",
@@ -429,8 +424,8 @@ type PaymentMandate struct {
 // matching NumNum\UBL\PaymentTerms.
 type PaymentTerms struct {
 	Note                      *string
-	SettlementDiscountPercent *float64
-	Amount                    *float64
+	SettlementDiscountPercent *Decimal
+	Amount                    *Decimal
 	SettlementPeriod          *SettlementPeriod
 }
 
@@ -456,15 +451,15 @@ type AllowanceCharge struct {
 	ChargeIndicator           bool
 	AllowanceChargeReasonCode *string
 	AllowanceChargeReason     *string
-	MultiplierFactorNumeric   *float64
-	BaseAmount                *float64
-	Amount                    *float64
+	MultiplierFactorNumeric   *Decimal
+	BaseAmount                *Decimal
+	Amount                    *Decimal
 	TaxCategory               *TaxCategory
 }
 
 // TaxTotal holds document or line tax totals, matching NumNum\UBL\TaxTotal.
 type TaxTotal struct {
-	TaxAmount    *float64
+	TaxAmount    *Decimal
 	TaxSubTotals []*TaxSubTotal
 }
 
@@ -473,18 +468,15 @@ func (tt *TaxTotal) Validate() error {
 	if tt == nil || tt.TaxAmount == nil {
 		return validationErr("TaxAmount", "Missing taxtotal taxamount")
 	}
-	if err := checkFinite("TaxAmount", *tt.TaxAmount); err != nil {
-		return err
-	}
 	return nil
 }
 
 // TaxSubTotal holds one tax category subtotal, matching NumNum\UBL\TaxSubTotal.
 type TaxSubTotal struct {
-	TaxableAmount *float64
-	TaxAmount     *float64
+	TaxableAmount *Decimal
+	TaxAmount     *Decimal
 	TaxCategory   *TaxCategory
-	Percent       *float64
+	Percent       *Decimal
 }
 
 // Validate checks required fields on TaxSubTotal, matching PHP TaxSubTotal::validate().
@@ -495,14 +487,8 @@ func (ts *TaxSubTotal) Validate() error {
 	if ts.TaxableAmount == nil {
 		return validationErr("TaxableAmount", "Missing taxsubtotal taxableAmount")
 	}
-	if err := checkFinite("TaxableAmount", *ts.TaxableAmount); err != nil {
-		return err
-	}
 	if ts.TaxAmount == nil {
 		return validationErr("TaxAmount", "Missing taxsubtotal taxamount")
-	}
-	if err := checkFinite("TaxAmount", *ts.TaxAmount); err != nil {
-		return err
 	}
 	if ts.TaxCategory == nil {
 		return validationErr("TaxCategory", "Missing taxsubtotal taxcategory")
@@ -516,7 +502,7 @@ type TaxCategory struct {
 	ID                     *string
 	IDAttributes           []XMLAttr
 	Name                   *string
-	Percent                *float64
+	Percent                *Decimal
 	TaxScheme              *TaxScheme
 	TaxExemptionReason     *string
 	TaxExemptionReasonCode *string
@@ -543,10 +529,7 @@ func (tc *TaxCategory) EffectiveID() *string {
 	// `setId(0)` sets `$this->id = "0"` and `percent = .21`. In PHP `!empty("0")` is false,
 	// so PHP falls through to Percent > 0 -> "S"! Match PHP's exact `!empty($this->id)` rule.
 	if tc.Percent != nil {
-		if *tc.Percent > 0 {
-			return Ptr(UNCL5305StandardRate)
-		}
-		return Ptr(UNCL5305ZeroRatedGoods)
+		return Ptr(effectiveTaxCategoryID(*tc.Percent))
 	}
 	return nil
 }
@@ -556,6 +539,11 @@ func (tc *TaxCategory) Validate() error {
 	if tc == nil || tc.EffectiveID() == nil {
 		return validationErr("ID", "Missing taxcategory id")
 	}
+	// The UBL 2.1 schema requires a tax scheme under a tax category; PHP writes the document
+	// without one.
+	if tc.TaxScheme == nil {
+		return validationErr("TaxScheme", "Missing taxcategory taxscheme")
+	}
 	return nil
 }
 
@@ -564,7 +552,7 @@ func (tc *TaxCategory) Validate() error {
 type ClassifiedTaxCategory struct {
 	ID                     *string
 	Name                   *string
-	Percent                *float64
+	Percent                *Decimal
 	TaxScheme              *TaxScheme
 	TaxExemptionReason     *string
 	TaxExemptionReasonCode *string
@@ -583,10 +571,7 @@ func (ctc *ClassifiedTaxCategory) EffectiveID() *string {
 		return ctc.ID
 	}
 	if ctc.Percent != nil {
-		if *ctc.Percent > 0 {
-			return Ptr(UNCL5305StandardRate)
-		}
-		return Ptr(UNCL5305ZeroRatedGoods)
+		return Ptr(effectiveTaxCategoryID(*ctc.Percent))
 	}
 	return nil
 }
@@ -597,38 +582,43 @@ func (ctc *ClassifiedTaxCategory) Validate() error {
 	if ctc == nil || ctc.EffectiveID() == nil {
 		return validationErr("ID", "Missing taxcategory id")
 	}
+	// The UBL 2.1 schema requires a tax scheme under a classified tax category; PHP writes the
+	// document without one.
+	if ctc.TaxScheme == nil {
+		return validationErr("TaxScheme", "Missing taxcategory taxscheme")
+	}
 	return nil
 }
 
 // LegalMonetaryTotal holds the document monetary totals, matching
 // NumNum\UBL\LegalMonetaryTotal.
 type LegalMonetaryTotal struct {
-	LineExtensionAmount   *float64
-	TaxExclusiveAmount    *float64
-	TaxInclusiveAmount    *float64
-	AllowanceTotalAmount  *float64
-	ChargeTotalAmount     *float64
-	PrepaidAmount         *float64
-	PayableAmount         *float64
-	PayableRoundingAmount *float64
+	LineExtensionAmount   *Decimal
+	TaxExclusiveAmount    *Decimal
+	TaxInclusiveAmount    *Decimal
+	AllowanceTotalAmount  *Decimal
+	ChargeTotalAmount     *Decimal
+	PrepaidAmount         *Decimal
+	PayableAmount         *Decimal
+	PayableRoundingAmount *Decimal
 }
 
 // NewLegalMonetaryTotal constructs a LegalMonetaryTotal with PHP's zero defaults
 // for LineExtensionAmount, TaxExclusiveAmount, TaxInclusiveAmount, and PayableAmount.
 func NewLegalMonetaryTotal() *LegalMonetaryTotal {
 	return &LegalMonetaryTotal{
-		LineExtensionAmount: Ptr(0.0),
-		TaxExclusiveAmount:  Ptr(0.0),
-		TaxInclusiveAmount:  Ptr(0.0),
-		PayableAmount:       Ptr(0.0),
+		LineExtensionAmount: Ptr(decimalZero),
+		TaxExclusiveAmount:  Ptr(decimalZero),
+		TaxInclusiveAmount:  Ptr(decimalZero),
+		PayableAmount:       Ptr(decimalZero),
 	}
 }
 
 // InvoiceLine describes one invoice line, matching NumNum\UBL\InvoiceLine.
 type InvoiceLine struct {
 	ID                  *string
-	InvoicedQuantity    *float64
-	LineExtensionAmount *float64
+	InvoicedQuantity    *Decimal
+	LineExtensionAmount *Decimal
 	UnitCode            *string
 	UnitCodeListID      *string
 	TaxTotal            *TaxTotal
@@ -652,8 +642,8 @@ func NewInvoiceLine() *InvoiceLine {
 // CreditNoteLine describes one credit note line, matching NumNum\UBL\CreditNoteLine.
 type CreditNoteLine struct {
 	ID                  *string
-	CreditedQuantity    *float64
-	LineExtensionAmount *float64
+	CreditedQuantity    *Decimal
+	LineExtensionAmount *Decimal
 	UnitCode            *string
 	UnitCodeListID      *string
 	TaxTotal            *TaxTotal
@@ -677,8 +667,8 @@ func NewCreditNoteLine() *CreditNoteLine {
 // DebitNoteLine describes one debit note line, matching NumNum\UBL\DebitNoteLine.
 type DebitNoteLine struct {
 	ID                  *string
-	DebitedQuantity     *float64
-	LineExtensionAmount *float64
+	DebitedQuantity     *Decimal
+	LineExtensionAmount *Decimal
 	UnitCode            *string
 	UnitCodeListID      *string
 	TaxTotal            *TaxTotal
@@ -730,8 +720,8 @@ type AdditionalItemProperty struct {
 
 // Price describes an item's unit price, matching NumNum\UBL\Price.
 type Price struct {
-	PriceAmount     *float64
-	BaseQuantity    *float64
+	PriceAmount     *Decimal
+	BaseQuantity    *Decimal
 	UnitCode        *string
 	UnitCodeListID  *string
 	AllowanceCharge *AllowanceCharge
@@ -855,6 +845,24 @@ type Attachment struct {
 	MimeType          *string
 }
 
+// effectiveTaxCategoryID is the category PHP infers from a percent when the ID is empty: the
+// standard rate for one above zero, zero rated goods otherwise.
+func effectiveTaxCategoryID(percent Decimal) string {
+	if percent.IsNegative() || percent.IsZero() {
+		return UNCL5305ZeroRatedGoods
+	}
+	return UNCL5305StandardRate
+}
+
+// Validate checks that the property has its name, which the UBL 2.1 schema requires. PHP writes the
+// property without one.
+func (p *AdditionalItemProperty) Validate() error {
+	if p == nil || p.Name == nil {
+		return validationErr("Name", "Missing AdditionalItemProperty Name")
+	}
+	return nil
+}
+
 // Validate checks required Attachment fields before XML serialization, matching
 // PHP Attachment::validate().
 func (a *Attachment) Validate() error {
@@ -873,9 +881,11 @@ func (a *Attachment) Validate() error {
 	return nil
 }
 
-func checkFinite(field string, v float64) error {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return fmt.Errorf("%w: %s is not finite", ErrInvalidNumber, field)
+// Validate checks that the line has its text, which the UBL 2.1 schema requires. PHP writes an empty
+// cac:AddressLine.
+func (al *AddressLine) Validate() error {
+	if al == nil || al.Line == nil {
+		return validationErr("Line", "Missing AddressLine Line")
 	}
 	return nil
 }
