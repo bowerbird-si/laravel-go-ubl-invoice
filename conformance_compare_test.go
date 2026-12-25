@@ -801,7 +801,8 @@ func dumpTaxCategory(category *ublinvoice.TaxCategory) map[string]any {
 		scheme = dumpTaxScheme(category.TaxScheme)
 	}
 	return map[string]any{
-		"id": S(category.ID), "name": S(category.Name), "percent": N(category.Percent),
+		// PHP's `getId()` derives "S" or "Z" from the percent where the ID is empty: the port's EffectiveID.
+		"id": S(category.EffectiveID()), "name": S(category.Name), "percent": N(category.Percent),
 		"tax_exemption_reason": S(category.TaxExemptionReason), "tax_exemption_reason_code": S(category.TaxExemptionReasonCode),
 		"tax_scheme": scheme,
 	}
@@ -880,7 +881,7 @@ func dumpLine(line lineView) map[string]any {
 				scheme = dumpTaxScheme(c.TaxScheme)
 			}
 			category = map[string]any{
-				"id": S(c.ID), "name": S(c.Name), "percent": N(c.Percent), "scheme_id": S(c.SchemeID),
+				"id": S(c.EffectiveID()), "name": S(c.Name), "percent": N(c.Percent), "scheme_id": S(c.SchemeID),
 				"scheme_name": S(c.SchemeName), "tax_exemption_reason": S(c.TaxExemptionReason),
 				"tax_exemption_reason_code": S(c.TaxExemptionReasonCode), "tax_scheme": scheme,
 			}

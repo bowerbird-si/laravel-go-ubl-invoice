@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -270,7 +271,7 @@ func writeCase(t *testing.T, c map[string]any) (string, error) {
 		currency = textOf(input["currency_id"])
 	}
 	opts := []ublinvoice.GeneratorOption{ublinvoice.WithCurrency(currency)}
-	switch textOf(c["op"]) {
+	switch op := textOf(c["op"]); op {
 	case "write.invoice":
 		return ublinvoice.GenerateInvoice(buildInvoiceFromFixture(t, document), opts...)
 	case "write.credit_note":
@@ -278,8 +279,7 @@ func writeCase(t *testing.T, c map[string]any) (string, error) {
 	case "write.debit_note":
 		return ublinvoice.GenerateDebitNote(buildDebitNoteFromFixture(t, document), opts...)
 	default:
-		t.Fatalf("unsupported write op %q", c["op"])
-		return "", nil
+		panic(buildError{err: fmt.Errorf("ublinvoice: unsupported write op %q", op)})
 	}
 }
 

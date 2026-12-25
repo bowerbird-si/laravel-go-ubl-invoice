@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -739,6 +740,8 @@ func decimalOf(v any) (ublinvoice.Decimal, bool) {
 	return ublinvoice.Decimal{}, false
 }
 
+// optInt gives the whole number PHP's `(int)` cast reads from a JSON value: a number, or the start of
+// a numeric string ("386" is 386 and "abc" is 0).
 func optInt(v any) *int {
 	if v == nil {
 		return nil
@@ -752,7 +755,16 @@ func optInt(v any) *int {
 		}
 		return &i
 	case string:
-		i, _ := strconv.Atoi(x)
+		trimmed := strings.Trim(x, " \t\n\r\x0b\x0c")
+		if f, err := strconv.ParseFloat(trimmed, 64); err == nil {
+			i := int(f)
+			return &i
+		}
+		end := 0
+		for end < len(trimmed) && (trimmed[end] >= '0' && trimmed[end] <= '9' || (end == 0 && (trimmed[0] == '+' || trimmed[0] == '-'))) {
+			end++
+		}
+		i, _ := strconv.Atoi(trimmed[:end])
 		return &i
 	}
 	return nil
@@ -765,21 +777,48 @@ func parseDateField(t *testing.T, v any) *time.Time {
 	}
 	parsed, err := time.Parse("2006-01-02", strVal(v))
 	if err != nil {
-		t.Fatalf("parse date %v: %v", v, err)
+		// A date that does not exist: the port has no document for it, as PHP's exception is its error.
+		panic(buildError{err: fmt.Errorf("ublinvoice: invalid date or time value: %q is not a date", strVal(v))})
 	}
 	return &parsed
 }
 
+// parseTimeField gives the time PHP's parser reads from a case. It also takes `7:5:3` and `24:00:00`,
+// which the port's own parser refuses, so that the port gets the same clock time.
 func parseTimeField(t *testing.T, v any) *time.Time {
 	t.Helper()
 	if v == nil {
 		return nil
 	}
-	parsed, err := time.Parse("15:04:05", strVal(v))
-	if err != nil {
-		t.Fatalf("parse time %v: %v", v, err)
+	text := strVal(v)
+	if hour, minute, second, ok := phpClock(text); ok {
+		parsed := time.Date(2000, time.January, 1, hour, minute, second, 0, time.UTC)
+		return &parsed
 	}
-	return &parsed
+	panic(buildError{err: fmt.Errorf("ublinvoice: invalid date or time value: %q is not a time", text)})
+}
+
+// phpClock gives the clock time of a text as PHP reads it: `H:M:S` without padding, where an hour of
+// 24 is the next midnight, and a minute or a second left out is 0.
+func phpClock(text string) (int, int, int, bool) {
+	parts := strings.Split(strings.TrimSpace(text), ":")
+	if len(parts) > 3 {
+		return 0, 0, 0, false
+	}
+	numbers := make([]int, 3)
+	for i, part := range parts {
+		n, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || n < 0 || n > 255 {
+			return 0, 0, 0, false
+		}
+		numbers[i] = n
+	}
+	hour, minute, second := numbers[0], numbers[1], numbers[2]
+	// The port takes a minute and a second up to 59; 24 is the next midnight, where its seconds roll.
+	if minute > 59 || second > 59 || hour > 24 {
+		return 0, 0, 0, false
+	}
+	return hour % 24, minute, second, true
 }
 
 func minimalValidInvoice() *ublinvoice.Invoice {
