@@ -427,11 +427,13 @@ func (g *Generator) writeDocument(kind docKind, doc docHeader, lines []lineData,
 	if kind == docInvoice && doc.dueDate != nil {
 		w.textElement("cbc:DueDate", formatYMD(*doc.dueDate))
 	}
-	// On a credit note the tax point date comes before the type code and the notes.
+	// From here on each kind follows its own sequence in the UBL 2.1 schema. A credit note has its
+	// tax point date before its notes, an invoice after them, and a debit note after them. A debit
+	// note has no type code in the schema: its DebitNoteTypeCode is checked and left out, as PHP
+	// leaves it out.
 	if kind == docCreditNote && doc.taxPointDate != nil {
 		w.textElement("cbc:TaxPointDate", formatYMD(*doc.taxPointDate))
 	}
-	// A debit note writes its type code after its notes.
 	if kind != docDebitNote && doc.typeCode != nil {
 		tag := "cbc:InvoiceTypeCode"
 		if kind == docCreditNote {
@@ -444,9 +446,6 @@ func (g *Generator) writeDocument(kind docKind, doc docHeader, lines []lineData,
 	}
 	if kind != docCreditNote && doc.taxPointDate != nil {
 		w.textElement("cbc:TaxPointDate", formatYMD(*doc.taxPointDate))
-	}
-	if kind == docDebitNote && doc.typeCode != nil {
-		w.textElement("cbc:DebitNoteTypeCode", strconv.Itoa(*doc.typeCode))
 	}
 	w.optionalTextElement("cbc:DocumentCurrencyCode", doc.documentCurrencyCode)
 	if doc.accountingCostCode != nil {

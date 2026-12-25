@@ -4,6 +4,7 @@
 package ublinvoice
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -268,6 +269,9 @@ func parseDocument(data []byte, limits Limits) (*Document, error) {
 	if at, surrogate := surrogateReferenceAt(data); surrogate {
 		return nil, fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonInvalidReference, at)
 	}
+	if err := checkXMLDeclaration(data); err != nil {
+		return nil, err
+	}
 	root, err := newTreeReader(data, limits).read()
 	if err != nil {
 		return nil, err
@@ -330,6 +334,25 @@ func parseDocument(data []byte, limits Limits) (*Document, error) {
 		return nil, fmt.Errorf("%w: unsupported UBL root element: not an Invoice, a CreditNote or a DebitNote in a UBL namespace", ErrUnsupportedDocument)
 	}
 }
+
+// checkXMLDeclaration reads the XML declaration before encoding/xml does: that refuses another
+// version or encoding with an error of its own, and says which of the two the document has.
+func checkXMLDeclaration(data []byte) error {
+	if bytes.HasPrefix(data, utf8BOM) {
+		data = data[len(utf8BOM):]
+	}
+	if len(data) < 6 || !strings.EqualFold(string(data[:5]), "<?xml") || !isXMLSpace(data[5]) {
+		return nil
+	}
+	end := bytes.Index(data, []byte("?>"))
+	if end < 0 {
+		// encoding/xml reports where the declaration is not closed.
+		return nil
+	}
+	return checkDeclaration(string(data[5:end]))
+}
+
+func isXMLSpace(b byte) bool { return b == ' ' || b == '\t' || b == '\r' || b == '\n' }
 
 // firstInvalidByte gives the offset of the first byte that is not UTF-8.
 func firstInvalidByte(data []byte) int {
@@ -1157,9 +1180,8 @@ func decodeCommodityClassification(n *xmlNode) *CommodityClassification {
 	if code == nil {
 		return &CommodityClassification{}
 	}
-	value := code.text
 	return &CommodityClassification{
-		ItemClassificationCode:          &value,
+		ItemClassificationCode:          code.textOf(),
 		ItemClassificationListID:        code.attr("listID"),
 		ItemClassificationListVersionID: code.attr("listVersionID"),
 	}

@@ -98,6 +98,9 @@ func (n *xmlNode) attrValue(name string) (string, bool) {
 	return "", false
 }
 
+// utf8BOM is the byte order mark that may come before the XML declaration.
+var utf8BOM = []byte{0xEF, 0xBB, 0xBF}
+
 type nsBinding struct {
 	prefix, uri string
 }

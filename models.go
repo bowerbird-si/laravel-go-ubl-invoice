@@ -3,6 +3,7 @@
 package ublinvoice
 
 import (
+	"os"
 	"strings"
 	"time"
 )
@@ -877,6 +878,11 @@ func (a *Attachment) Validate() error {
 	}
 	if a.FilePath != nil && strings.ContainsRune(*a.FilePath, '\x00') {
 		return validationErr("FilePath", "Attachment filePath contains NUL byte")
+	}
+	if a.FilePath != nil {
+		if _, err := os.Stat(*a.FilePath); err != nil {
+			return validationErr("FilePath", "Attachment at filePath does not exist")
+		}
 	}
 	return nil
 }

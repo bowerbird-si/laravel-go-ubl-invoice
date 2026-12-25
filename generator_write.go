@@ -108,6 +108,11 @@ func (g *Generator) writeAdditionalDocumentReference(w *xmlWriter, reference *Ad
 // A file is read only when the generator allows it, and never more than maxAttachmentBytes. Nothing
 // is fetched from the external reference.
 func (g *Generator) writeAttachment(w *xmlWriter, att *Attachment) error {
+	// With file attachments disabled, a path is refused before anything on disk is looked at: the
+	// error is then the same whether or not the file exists.
+	if att.FilePath != nil && *att.FilePath != "" && !g.cfg.allowFileAttachments {
+		return fmt.Errorf("%w: file path attachments are disabled", ErrAttachmentIO)
+	}
 	if err := att.Validate(); err != nil {
 		return err
 	}
