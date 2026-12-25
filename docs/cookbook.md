@@ -1,244 +1,297 @@
 # Cookbook
 
-End-to-end recipes for Peppol BIS Billing 3.0 invoices, credit notes, inline PDF attachments, and Laravel for Go HTTP routes.
+Recipes for an invoice with an embedded PDF, a credit note for an earlier invoice, an upload read in Laravel, and classifying parse errors.
 
-Every recipe below is compiled and verified by tests in [`cookbook_test.go`](../cookbook_test.go) and [`laravelublinvoice/package_test.go`](../laravelublinvoice/package_test.go). All identifiers in these examples are synthetic and checksum-invalid.
-
-## Recipe 1: Peppol BIS Billing 3.0 / EN 16931 invoice
-
-**Goal:** Build a Peppol BIS Billing 3.0 compliant UBL 2.1 invoice with supplier and customer Peppol endpoints, VAT tax breakdown, and SEPA credit transfer instructions.
-
-**Complete code:**
+The functions of the recipes are the code of [cookbook_test.go](../cookbook_test.go) and, for recipe 3, of [laravelublinvoice/package_test.go](../laravelublinvoice/package_test.go), which compile and run them. `amount` is a small function of those files that gives an amount from a whole number:
 
 ```go
-package main
+// amount gives an amount from a whole number. With cents it comes from its digits:
+// ublinvoice.ParseDecimal("19.99").
+func amount(whole int64) *ublinvoice.Decimal {
+	return ublinvoice.Ptr(ublinvoice.DecimalFromInt64(whole))
+}
+```
 
-import (
-	"fmt"
-	"time"
+The package writes UBL 2.1 XML; it does not check the rules of EN 16931 or of Peppol, so validate a document before you send it.
 
-	ublinvoice "github.com/bowerbird-si/laravel-go-ubl-invoice"
-)
+## Recipe 1: An invoice with an embedded PDF
 
-func buildPeppolInvoice() (string, error) {
-	vatScheme := &ublinvoice.TaxScheme{ID: ublinvoice.Ptr("VAT")}
-	countryBE := &ublinvoice.Country{IdentificationCode: ublinvoice.Ptr("BE")}
+**Goal:** Build an invoice that carries the customization and profile identifiers of Peppol BIS Billing 3.0 and a PDF attachment held in memory, then read the attachment back.
+
+**Code:**
+
+```go
+// Recipe 1: an invoice with the customization and profile identifiers of Peppol BIS Billing 3.0 and
+// a PDF attachment held in memory. It reads the attachment back and gives the XML.
+func buildInvoiceWithPDF(pdf []byte) (string, error) {
+	vat := &ublinvoice.TaxScheme{ID: ublinvoice.Ptr("VAT")}
 	address := &ublinvoice.Address{
 		StreetName: ublinvoice.Ptr("Example Street 1"),
-		CityName:   ublinvoice.Ptr("Example City"),
-		PostalZone: ublinvoice.Ptr("9000"),
-		Country:    countryBE,
+		CityName:   ublinvoice.Ptr("Exampleville"),
+		PostalZone: ublinvoice.Ptr("9999"),
+		Country:    &ublinvoice.Country{IdentificationCode: ublinvoice.Ptr("BE")},
 	}
-
-	supplier := &ublinvoice.Party{
-		Name:               ublinvoice.Ptr("Example Supplier BV"),
+	supplier := &ublinvoice.AccountingParty{Party: &ublinvoice.Party{
 		EndpointID:         ublinvoice.Ptr("0000000000"),
 		EndpointIDSchemeID: ublinvoice.Ptr(ublinvoice.EASCodeEnterpriseNumber),
+		Name:               ublinvoice.Ptr("Acme Example BV"),
 		PostalAddress:      address,
 		PartyTaxScheme: &ublinvoice.PartyTaxScheme{
 			CompanyID: ublinvoice.Ptr("BE0000000000"),
-			TaxScheme: vatScheme,
+			TaxScheme: vat,
 		},
-		LegalEntity: &ublinvoice.LegalEntity{
-			RegistrationName:    ublinvoice.Ptr("Example Supplier BV"),
-			CompanyID:           ublinvoice.Ptr("0000000000"),
-			CompanyIDAttributes: []ublinvoice.XMLAttr{ublinvoice.Attr("schemeID", ublinvoice.ICDCodeEnterpriseNumber)},
-		},
-	}
-
-	customer := &ublinvoice.Party{
-		Name:               ublinvoice.Ptr("Example Customer NV"),
-		EndpointID:         ublinvoice.Ptr("0000000100"),
-		EndpointIDSchemeID: ublinvoice.Ptr(ublinvoice.EASCodeEnterpriseNumber),
+		LegalEntity: &ublinvoice.LegalEntity{RegistrationName: ublinvoice.Ptr("Acme Example BV")},
+	}}
+	customer := &ublinvoice.AccountingParty{Party: &ublinvoice.Party{
+		EndpointID:         ublinvoice.Ptr("BE0000000001"),
+		EndpointIDSchemeID: ublinvoice.Ptr(ublinvoice.EASCodeBelgiumVATNumber),
+		Name:               ublinvoice.Ptr("Beta Example NV"),
 		PostalAddress:      address,
-		PartyTaxScheme: &ublinvoice.PartyTaxScheme{
-			CompanyID: ublinvoice.Ptr("BE0000000100"),
-			TaxScheme: vatScheme,
-		},
-		LegalEntity: &ublinvoice.LegalEntity{
-			RegistrationName: ublinvoice.Ptr("Example Customer NV"),
-		},
-	}
-
-	pm := ublinvoice.NewPaymentMeans()
-	pm.PaymentMeansCode = ublinvoice.Ptr(ublinvoice.UNCL4461SEPACreditTransfer)
-	pm.PaymentMeansCodeAttributes = []ublinvoice.XMLAttr{}
-	pm.PaymentID = ublinvoice.Ptr("INV-2026-0042")
-	pm.PayeeFinancialAccount = &ublinvoice.PayeeFinancialAccount{
-		ID:                         ublinvoice.Ptr("BE00000000000000"),
-		FinancialInstitutionBranch: &ublinvoice.FinancialInstitutionBranch{ID: ublinvoice.Ptr("TESTBE00")},
-	}
-
-	taxCat := ublinvoice.NewTaxCategory()
-	taxCat.ID = ublinvoice.Ptr(ublinvoice.UNCL5305StandardRate)
-	taxCat.IDAttributes = []ublinvoice.XMLAttr{}
-	taxCat.Percent = ublinvoice.Ptr(21.0)
-	taxCat.TaxScheme = vatScheme
-
-	line := ublinvoice.NewInvoiceLine()
-	line.ID = ublinvoice.Ptr("1")
-	line.InvoicedQuantity = ublinvoice.Ptr(4.0)
-	line.UnitCode = ublinvoice.Ptr(ublinvoice.UnitCodeHour)
-	line.LineExtensionAmount = ublinvoice.Ptr(400.0)
-	line.Item = &ublinvoice.Item{
-		Name: ublinvoice.Ptr("Architecture review"),
-		ClassifiedTaxCategory: &ublinvoice.ClassifiedTaxCategory{
-			ID:        ublinvoice.Ptr(ublinvoice.UNCL5305StandardRate),
-			Percent:   ublinvoice.Ptr(21.0),
-			TaxScheme: vatScheme,
+	}}
+	payment := ublinvoice.NewPaymentMeans()
+	payment.PaymentMeansCode = ublinvoice.Ptr(ublinvoice.UNCL4461SEPACreditTransfer)
+	payment.PaymentMeansCodeAttributes = []ublinvoice.XMLAttr{}
+	payment.PayeeFinancialAccount = &ublinvoice.PayeeFinancialAccount{
+		ID: ublinvoice.Ptr("BE00000000000000"),
+		FinancialInstitutionBranch: &ublinvoice.FinancialInstitutionBranch{
+			ID: ublinvoice.Ptr("EXMPXX00"),
 		},
 	}
-	line.Price = ublinvoice.NewPrice()
-	line.Price.PriceAmount = ublinvoice.Ptr(100.0)
+	category := ublinvoice.NewTaxCategory()
+	category.ID = ublinvoice.Ptr(ublinvoice.UNCL5305StandardRate)
+	category.IDAttributes = []ublinvoice.XMLAttr{}
+	category.Percent = amount(21)
+	category.TaxScheme = vat
 
-	inv := ublinvoice.NewInvoice()
-	inv.CustomizationID = ublinvoice.Ptr("urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0")
-	inv.ProfileID = ublinvoice.Ptr("urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")
-	inv.ID = ublinvoice.Ptr("INV-2026-0042")
-	inv.IssueDate = ublinvoice.Date(2026, time.December, 15)
-	inv.DueDate = ublinvoice.Date(2027, time.January, 14)
-	inv.BuyerReference = ublinvoice.Ptr("PO-2026-099")
-	inv.AccountingSupplierParty = &ublinvoice.AccountingParty{Party: supplier}
-	inv.AccountingCustomerParty = &ublinvoice.AccountingParty{Party: customer}
-	inv.PaymentMeans = []*ublinvoice.PaymentMeans{pm}
-	inv.TaxTotal = &ublinvoice.TaxTotal{
-		TaxAmount: ublinvoice.Ptr(84.0),
-		TaxSubTotals: []*ublinvoice.TaxSubTotal{
-			{TaxableAmount: ublinvoice.Ptr(400.0), TaxAmount: ublinvoice.Ptr(84.0), TaxCategory: taxCat},
-		},
-	}
-	inv.LegalMonetaryTotal = ublinvoice.NewLegalMonetaryTotal()
-	inv.LegalMonetaryTotal.LineExtensionAmount = ublinvoice.Ptr(400.0)
-	inv.LegalMonetaryTotal.TaxExclusiveAmount = ublinvoice.Ptr(400.0)
-	inv.LegalMonetaryTotal.TaxInclusiveAmount = ublinvoice.Ptr(484.0)
-	inv.LegalMonetaryTotal.PayableAmount = ublinvoice.Ptr(484.0)
-	inv.InvoiceLines = []*ublinvoice.InvoiceLine{line}
-
-	return ublinvoice.GenerateInvoice(inv)
-}
-
-func main() {
-	xmlStr, err := buildPeppolInvoice()
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println(len(xmlStr) > 0)
-}
-```
-
-**How it works and pitfalls:** Assign empty slices `[]ublinvoice.XMLAttr{}` to `PaymentMeansCodeAttributes` and `TaxCategory.IDAttributes` so UBL 2.0 `listID`/`schemeID` attributes do not trigger EN 16931 Schematron errors.
-
-## Recipe 2: Credit note referencing an original invoice
-
-**Goal:** Issue a UBL 2.1 credit note linked to an earlier invoice via `BillingReference`.
-
-**Complete code:**
-
-```go
-cn := ublinvoice.NewCreditNote()
-cn.ID = ublinvoice.Ptr("CN-2026-0007")
-cn.IssueDate = ublinvoice.Date(2026, time.December, 16)
-cn.BillingReference = &ublinvoice.BillingReference{
-	InvoiceDocumentReference: &ublinvoice.InvoiceDocumentReference{
-		OriginalInvoiceID: ublinvoice.Ptr("INV-2026-0042"),
-		IssueDate:         ublinvoice.Date(2026, time.December, 15),
-	},
-}
-cn.AccountingSupplierParty = &ublinvoice.AccountingParty{
-	Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Supplier BV")},
-}
-cn.AccountingCustomerParty = &ublinvoice.AccountingParty{
-	Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Customer NV")},
-}
-cn.LegalMonetaryTotal = ublinvoice.NewLegalMonetaryTotal()
-cn.LegalMonetaryTotal.LineExtensionAmount = ublinvoice.Ptr(100.0)
-cn.LegalMonetaryTotal.TaxExclusiveAmount = ublinvoice.Ptr(100.0)
-cn.LegalMonetaryTotal.TaxInclusiveAmount = ublinvoice.Ptr(121.0)
-cn.LegalMonetaryTotal.PayableAmount = ublinvoice.Ptr(121.0)
-
-line := ublinvoice.NewCreditNoteLine()
-line.ID = ublinvoice.Ptr("1")
-line.CreditedQuantity = ublinvoice.Ptr(1.0)
-line.LineExtensionAmount = ublinvoice.Ptr(100.0)
-line.Item = &ublinvoice.Item{Name: ublinvoice.Ptr("Credit adjustment")}
-line.Price = ublinvoice.NewPrice()
-line.Price.PriceAmount = ublinvoice.Ptr(100.0)
-cn.CreditNoteLines = []*ublinvoice.CreditNoteLine{line}
-
-xmlStr, err := ublinvoice.GenerateCreditNote(cn)
-```
-
-**How it works and pitfalls:** `CreditNote` omits `<cbc:DueDate>` even if populated and emits `<cbc:CreditNoteTypeCode>` (`381` by default, or `261` for self-billing credit notes).
-
-## Recipe 3: Embed an inline PDF attachment
-
-**Goal:** Attach an in-memory PDF to an invoice without reading files from disk.
-
-**Complete code:**
-
-```go
-pdfBase64 := base64.StdEncoding.EncodeToString(pdfBytes)
-inv.AdditionalDocumentReferences = []*ublinvoice.AdditionalDocumentReference{
-	{
-		ID:                  ublinvoice.Ptr("INV-2026-0042"),
-		DocumentDescription: ublinvoice.Ptr("Human-readable invoice PDF"),
+	invoice := ublinvoice.NewInvoice()
+	invoice.CustomizationID = ublinvoice.Ptr("urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0")
+	invoice.ProfileID = ublinvoice.Ptr("urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")
+	invoice.ID = ublinvoice.Ptr("INV-2026-1001")
+	invoice.IssueDate = ublinvoice.Date(2026, time.February, 1)
+	invoice.DueDate = ublinvoice.Date(2026, time.March, 3)
+	invoice.BuyerReference = ublinvoice.Ptr("PO-2026-1001")
+	invoice.AdditionalDocumentReferences = []*ublinvoice.AdditionalDocumentReference{{
+		ID: ublinvoice.Ptr("INV-2026-1001"),
 		Attachment: &ublinvoice.Attachment{
-			Base64Content: ublinvoice.Ptr(pdfBase64),
-			FileName:      ublinvoice.Ptr("INV-2026-0042.pdf"),
+			Base64Content: ublinvoice.Ptr(base64.StdEncoding.EncodeToString(pdf)),
+			FileName:      ublinvoice.Ptr("INV-2026-1001.pdf"),
 			MimeType:      ublinvoice.Ptr("application/pdf"),
 		},
-	},
+	}}
+	invoice.AccountingSupplierParty = supplier
+	invoice.AccountingCustomerParty = customer
+	invoice.PaymentMeans = []*ublinvoice.PaymentMeans{payment}
+	invoice.TaxTotal = &ublinvoice.TaxTotal{
+		TaxAmount: amount(21),
+		TaxSubTotals: []*ublinvoice.TaxSubTotal{{
+			TaxableAmount: amount(100),
+			TaxAmount:     amount(21),
+			TaxCategory:   category,
+		}},
+	}
+	invoice.LegalMonetaryTotal = &ublinvoice.LegalMonetaryTotal{
+		LineExtensionAmount: amount(100),
+		TaxExclusiveAmount:  amount(100),
+		TaxInclusiveAmount:  amount(121),
+		PayableAmount:       amount(121),
+	}
+	invoice.InvoiceLines = []*ublinvoice.InvoiceLine{{
+		ID:                  ublinvoice.Ptr("1"),
+		InvoicedQuantity:    amount(1),
+		UnitCode:            ublinvoice.Ptr(ublinvoice.UnitCodeUnit),
+		LineExtensionAmount: amount(100),
+		Item: &ublinvoice.Item{
+			Name: ublinvoice.Ptr("Platform subscription"),
+			ClassifiedTaxCategory: &ublinvoice.ClassifiedTaxCategory{
+				ID:        ublinvoice.Ptr(ublinvoice.UNCL5305StandardRate),
+				Percent:   amount(21),
+				TaxScheme: vat,
+			},
+		},
+		Price: &ublinvoice.Price{PriceAmount: amount(100)},
+	}}
+
+	xml, err := ublinvoice.GenerateInvoice(invoice, ublinvoice.WithCurrency("EUR"))
+	if err != nil {
+		return "", err
+	}
+	parsed, err := ublinvoice.ParseInvoice([]byte(xml))
+	if err != nil {
+		return "", err
+	}
+	decoded, err := parsed.AdditionalDocumentReferences[0].Attachment.DecodedBytes()
+	if err != nil {
+		return "", err
+	}
+	if !bytes.Equal(decoded, pdf) {
+		return "", fmt.Errorf("the attachment came back as other bytes")
+	}
+	return xml, nil
 }
 ```
 
-**How it works and pitfalls:** Both `Base64Content` and `MimeType` are required; omitting `MimeType` returns `ErrValidation`. Prefer `Base64Content` over `FilePath` whenever attachment bytes come from object storage or user uploads.
+**How it works:**
 
-## Recipe 4: Serve and ingest UBL XML in Laravel for Go
+- The PDF is encoded where it is, into `Attachment.Base64Content`; no file is read from disk. `DecodedBytes()` gives the bytes back after reading.
+- The amounts are whole numbers here. An amount with cents comes from its digits: `ublinvoice.ParseDecimal("19.99")`.
+- An empty `IDAttributes` leaves the `schemeID` and `schemeName` attributes off the tax category's `cbc:ID`.
+- The party's tax scheme must have a scheme, and an invoice line an item. The generator refuses the document otherwise, with an error that names the element.
 
-**Goal:** Register `laravelublinvoice.Package`, return a downloadable XML invoice from a `GET` route, and accept uploaded UBL XML on a `POST` route with bounded size and depth.
+## Recipe 2: A credit note for an earlier invoice
 
-**Setup:** Requires `go.laravel.com v0.3.0` and a Laravel application with routes.
+**Goal:** Issue a credit note of type `381` that names the invoice it credits, through `BillingReference` and `InvoiceDocumentReference`.
 
-**Complete code:**
+**Code:**
+
+```go
+// Recipe 2: a credit note of type 381 that names the invoice it credits, through BillingReference and
+// InvoiceDocumentReference. It reads the reference back and gives the XML. Without the ID of the
+// credited invoice, the generator refuses the document: the schema requires it.
+func buildCreditNote(creditNoteID, originalInvoiceID string) (string, error) {
+	vat := &ublinvoice.TaxScheme{ID: ublinvoice.Ptr("VAT")}
+	category := ublinvoice.NewTaxCategory()
+	category.ID = ublinvoice.Ptr(ublinvoice.UNCL5305StandardRate)
+	category.IDAttributes = []ublinvoice.XMLAttr{}
+	category.Percent = amount(21)
+	category.TaxScheme = vat
+
+	reference := &ublinvoice.InvoiceDocumentReference{IssueDate: ublinvoice.Date(2026, time.February, 1)}
+	if originalInvoiceID != "" {
+		reference.OriginalInvoiceID = ublinvoice.Ptr(originalInvoiceID)
+	}
+	creditNote := ublinvoice.NewCreditNote()
+	creditNote.ID = ublinvoice.Ptr(creditNoteID)
+	creditNote.IssueDate = ublinvoice.Date(2026, time.February, 10)
+	creditNote.CreditNoteTypeCode = ublinvoice.Ptr(ublinvoice.InvoiceTypeCreditNote)
+	creditNote.BillingReference = &ublinvoice.BillingReference{InvoiceDocumentReference: reference}
+	creditNote.AccountingSupplierParty = &ublinvoice.AccountingParty{Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Acme Example BV")}}
+	creditNote.AccountingCustomerParty = &ublinvoice.AccountingParty{Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Beta Example NV")}}
+	creditNote.TaxTotal = &ublinvoice.TaxTotal{
+		TaxAmount: amount(21),
+		TaxSubTotals: []*ublinvoice.TaxSubTotal{{
+			TaxableAmount: amount(100),
+			TaxAmount:     amount(21),
+			TaxCategory:   category,
+		}},
+	}
+	creditNote.LegalMonetaryTotal = &ublinvoice.LegalMonetaryTotal{
+		LineExtensionAmount: amount(100),
+		TaxExclusiveAmount:  amount(100),
+		TaxInclusiveAmount:  amount(121),
+		PayableAmount:       amount(121),
+	}
+	creditNote.CreditNoteLines = []*ublinvoice.CreditNoteLine{{
+		ID:                  ublinvoice.Ptr("1"),
+		CreditedQuantity:    amount(1),
+		LineExtensionAmount: amount(100),
+		Item:                &ublinvoice.Item{Name: ublinvoice.Ptr("Credited subscription")},
+		Price:               &ublinvoice.Price{PriceAmount: amount(100)},
+	}}
+
+	xml, err := ublinvoice.GenerateCreditNote(creditNote, ublinvoice.WithCurrency("EUR"))
+	if err != nil {
+		return "", err
+	}
+	parsed, err := ublinvoice.ParseCreditNote([]byte(xml))
+	if err != nil {
+		return "", err
+	}
+	read := parsed.BillingReference.InvoiceDocumentReference
+	if read == nil || read.OriginalInvoiceID == nil || *read.OriginalInvoiceID != originalInvoiceID {
+		return "", fmt.Errorf("the credited invoice is not read back")
+	}
+	return xml, nil
+}
+```
+
+**Pitfalls:**
+
+- `InvoiceDocumentReference` needs the ID of the credited invoice, written as its `cbc:ID`; the generator refuses it otherwise.
+- A credit note has no `cbc:DueDate` in the UBL 2.1 schema, so the generator leaves a due date out. Give the payment date on the `PaymentMeans`.
+- A self-billed credit note takes the type code `ublinvoice.InvoiceTypeSelfBillingCreditNote` (`261`).
+
+## Recipe 3: Read an uploaded invoice in Laravel for Go
+
+**Goal:** Read an uploaded XML file in a route, through the service of the application, and answer by what went wrong.
+
+**Setup:** `laravelublinvoice.New(...)` is listed in `laravel.Options.Packages`, with the limits of the configuration:
+
+```go
+pkg := laravelublinvoice.New(func(cfg *laravelublinvoice.Config) {
+	cfg.Limits.MaxBytes = 2 * 1024 * 1024
+	cfg.Limits.MaxDepth = 32
+	cfg.Limits.MaxElements = 20_000
+})
+```
+
+**Code:**
 
 ```go
 type uploadForm struct {
 	UBL *web.Upload `json:"ubl"`
 }
 
-pkg := laravelublinvoice.New(func(cfg *laravelublinvoice.Config) {
-	cfg.CurrencyID = "EUR"
-	cfg.Limits.MaxBytes = 2 * 1024 * 1024
-	cfg.Limits.MaxDepth = 32
-})
+// Recipe 3 of the cookbook: read an uploaded invoice in a Laravel for Go route, through the service
+// of the application. Its limits are those of the package's configuration.
+func ingestInvoice(r *web.Request) (*ublinvoice.Invoice, error) {
+	form, err := r.Bind[uploadForm]()
+	if err != nil {
+		return nil, err
+	}
+	return laravelublinvoice.From(r).ParseInvoiceUpload(form.UBL)
+}
 
-routes := func(route *routing.Router, _ *config.Config) {
-	route.Get("/invoices/sample.xml", func(r *web.Request) *web.Response {
-		res, err := laravelublinvoice.From(r).InvoiceResponse("INV-2026-0001.xml", inv)
-		if err != nil {
-			return web.Fail(err)
-		}
-		return res
-	})
-
-	route.Post("/invoices/import", func(r *web.Request) *web.Response {
-		form, err := r.Bind[uploadForm]()
-		if err != nil {
-			return web.Fail(err)
-		}
-		parsed, err := laravelublinvoice.From(r).ParseInvoiceUpload(form.UBL)
-		if errors.Is(err, ublinvoice.ErrInputTooLarge) {
-			return web.Text("XML file too large").WithStatus(http.StatusRequestEntityTooLarge)
-		}
-		if errors.Is(err, ublinvoice.ErrUnsafeXML) || errors.Is(err, ublinvoice.ErrMalformedXML) {
-			return web.Text("invalid XML").WithStatus(http.StatusBadRequest)
-		}
-		if err != nil {
-			return web.Fail(err)
-		}
-		return web.Text(*parsed.ID)
-	})
+// In the route:
+invoice, err := ingestInvoice(r)
+switch {
+case err == nil:
+	return web.Text(*invoice.ID)
+case errors.Is(err, ublinvoice.ErrUnsafeXML), errors.Is(err, ublinvoice.ErrInputTooLarge):
+	return web.Text("refused").WithStatus(http.StatusBadRequest)
+case errors.Is(err, ublinvoice.ErrUnsupportedDocument):
+	return web.Text("not an invoice").WithStatus(http.StatusUnprocessableEntity)
+default:
+	return web.Fail(err)
 }
 ```
 
-**How it works and pitfalls:** `InvoiceResponse` sets `Content-Type: application/xml; charset=utf-8`, `X-Content-Type-Options: nosniff`, and strips path separators and control characters from the download filename. `ParseInvoiceUpload` checks `upload.Size` before opening and enforces streaming `MaxBytes` while decoding.
+**How it works:** the service refuses a `<!DOCTYPE>` declaration (`ErrUnsafeXML`), a document over the limits (`ErrInputTooLarge` and the other limit errors), a value that is not of its type (`ErrMalformedXML`, `ErrInvalidDate`, `ErrInvalidNumber`, which name the element), and another kind of root element (a credit note sent to an invoice endpoint: `ErrUnsupportedDocument`). No error holds the text of the document, so the message is safe to log. File attachments are off by default in the adapter, and the reader never reads a path from a document.
+
+## Recipe 4: Classify a parse error
+
+**Goal:** Map the errors of the reader to a short answer for a user or a log.
+
+**Code:**
+
+```go
+// Recipe 4: a parse error as a short answer for a user or a log. No error holds the text of the
+// document: a malformed one names the reason and the byte offset, a value of the wrong type names the
+// element.
+func classifyParseError(xml []byte) string {
+	_, err := ublinvoice.Parse(xml)
+	switch {
+	case err == nil:
+		return "ok"
+	case errors.Is(err, ublinvoice.ErrUnsafeXML):
+		return "rejected: DTD/XXE disallowed"
+	case errors.Is(err, ublinvoice.ErrInputTooLarge):
+		return "rejected: payload too large"
+	case errors.Is(err, ublinvoice.ErrDepthLimitExceeded),
+		errors.Is(err, ublinvoice.ErrElementLimitExceeded),
+		errors.Is(err, ublinvoice.ErrAttributeLimitExceeded),
+		errors.Is(err, ublinvoice.ErrNamespaceLimitExceeded),
+		errors.Is(err, ublinvoice.ErrTokenTooLarge):
+		return "rejected: XML structure limit exceeded"
+	case errors.Is(err, ublinvoice.ErrUnsupportedDocument):
+		return "rejected: unsupported root element"
+	case errors.Is(err, ublinvoice.ErrMalformedXML),
+		errors.Is(err, ublinvoice.ErrInvalidDate),
+		errors.Is(err, ublinvoice.ErrInvalidNumber):
+		return "rejected: malformed XML or a value of the wrong type"
+	default:
+		return "rejected: other UBL error"
+	}
+}
+```
+
+No error carries the text of the document: a malformed document names the reason and the byte offset, and a value of the wrong type names the element (`cbc:IssueDate is not a date`), so the message is safe to log.

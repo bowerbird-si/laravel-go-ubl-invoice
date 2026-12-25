@@ -444,3 +444,44 @@ func TestRecipe3ReadAnUploadedInvoice(t *testing.T) {
 		Field: "ubl", Name: "xxe.xml", Content: []byte(`<?xml version="1.0"?><!DOCTYPE Invoice [<!ENTITY a "b">]><Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"/>`),
 	}).AssertStatus(http.StatusBadRequest).AssertSee("refused")
 }
+
+// "Register in Laravel for Go" of docs/getting-started.md: the package with its configuration, and the
+// service in a route that writes the document as a download.
+func TestRegisterInLaravelSnippet(t *testing.T) {
+	pkg := laravelublinvoice.New(func(cfg *laravelublinvoice.Config) {
+		cfg.CurrencyID = "EUR"
+		cfg.Limits.MaxDepth = 32
+		cfg.AllowFileAttachments = false
+	})
+	invoice := sampleInvoice()
+	client := newTestApp(t, func(route *routing.Router) {
+		route.Get("/invoices/latest", func(r *web.Request) *web.Response {
+			service := laravelublinvoice.From(r)
+			response, err := service.InvoiceResponse("invoice.xml", invoice)
+			if err != nil {
+				return web.Fail(err)
+			}
+			return response
+		})
+	}, pkg)
+	res := client.Get("/invoices/latest").AssertOK()
+	if got := res.Header.Get("Content-Disposition"); got != `attachment; filename="invoice.xml"` {
+		t.Fatalf("Content-Disposition = %q", got)
+	}
+	if !strings.Contains(res.Body, `currencyID="EUR"`) {
+		t.Fatalf("the currency of the configuration is not written:\n%s", res.Body)
+	}
+	// The service of the application has the configuration of the package.
+	service, err := laravelublinvoice.NewService(laravelublinvoice.DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err = laravelublinvoice.NewService(laravelublinvoice.Config{
+		CurrencyID:         "EUR",
+		MaxAttachmentBytes: ublinvoice.DefaultMaxAttachmentBytes,
+		Limits:             ublinvoice.Limits{MaxDepth: 32},
+	})
+	if err != nil || service.Config().Limits.MaxDepth != 32 || service.Config().AllowFileAttachments {
+		t.Fatalf("the configuration of the service: %+v, %v", service.Config(), err)
+	}
+}

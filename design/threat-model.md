@@ -1,59 +1,37 @@
-# Threat model: `laravel-go-ubl-invoice`
+# Threat Model: `laravel-go-ubl-invoice`
 
-## Scope and trust boundaries
+Inbound UBL XML invoices, credit notes, and debit notes received over Peppol access points, email, HTTP uploads, or partner APIs are untrusted input. An attacker can send malformed or adversarial XML payloads designed to read local files, exhaust memory or CPU, crash the parser, or cause unintended filesystem reads during XML generation.
 
-`laravel-go-ubl-invoice` builds and parses OASIS UBL 2.1 (including EN 16931 and Peppol BIS Billing 3.0) XML documents: `Invoice`, `CreditNote`, and `DebitNote`.
+## Trust Boundaries
 
-| Boundary | Input | Trust level |
+- **Untrusted input (reader):** Raw XML byte slices or streams passed to `Reader.Parse`, `Reader.ParseReader`, `ParseInvoice`, `ParseCreditNote`, `ParseDebitNote`, `Parse`, and to the `Parse*` methods of `laravelublinvoice.Service`.
+- **Untrusted input (writer):** Application-supplied models containing fields sourced from user input, particularly `Attachment.FilePath` and text/attribute values serialized into XML.
+- **Trusted boundary:** `Limits` and the options of `Generator` configured by the host application (or through `laravelublinvoice.Config`).
+- **Output consumers:** Downstream accounting systems, Peppol access points, databases, and logs consuming parsed document structs or generated XML.
+
+## Threats and Mitigations
+
+| Threat | Attack Vector | Mitigation Enforced by Package |
 | --- | --- | --- |
-| XML reader (`Reader.Parse`, `Reader.ParseReader`, `laravelublinvoice.Service.ParseUpload`) | Raw UBL XML from trading partners, Peppol access points, HTTP uploads, or email attachments | **Untrusted** |
-| XML generator (`Generator.Invoice`, `CreditNote`, `DebitNote`) | Application-constructed Go structs | Trusted, except optional `Attachment.FilePath` and user-supplied text/attributes |
-| Laravel HTTP response helper (`laravelublinvoice.Service.XMLResponse`) | Generated UBL XML and caller-supplied download filename | Untrusted filename characters; trusted XML bytes |
-
-## Threats and mitigations
-
-### 1. XML External Entity (XXE) and DTD expansion ("billion laughs")
-
-- **Threat:** Malicious XML containing `<!DOCTYPE ...>` or `<!ENTITY ...>` can attempt local file disclosure, SSRF, or exponential memory expansion.
-- **Mitigation:** `Reader` uses Go's `encoding/xml.Decoder` in `Strict = true` mode with `Entity = map[string]string{}` (only the five predefined XML entities and numeric character references are allowed) and explicitly rejects any `xml.Directive` token with `ErrUnsafeXML` before processing further tokens. No external network or filesystem entity resolution is possible.
-
-### 2. Resource exhaustion (memory and CPU DoS)
-
-- **Threat:** Oversized XML uploads, deeply nested elements, millions of empty elements, massive attribute lists, or multi-gigabyte text/attachment nodes can exhaust memory or CPU.
-- **Mitigation:** `Reader` enforces five independent bounds via `Limits` (`DefaultLimits()`):
-  - `MaxBytes` (default 10 MiB): enforced up front on byte slices and via a streaming `countingReader` on `io.Reader` so excess bytes are never buffered (`ErrInputTooLarge`).
-  - `MaxDepth` (default 64): enforced on every start element (`ErrDepthLimitExceeded`).
-  - `MaxElements` (default 100,000): bounds total element count (`ErrElementLimitExceeded`).
-  - `MaxAttributes` (default 64): bounds attribute count per element (`ErrAttributeLimitExceeded`).
-  - `MaxTokenBytes` (default 5 MiB): bounds any single text, attribute value, comment, or processing instruction token (`ErrTokenTooLarge`).
-- **Laravel upload adapter:** Checks `upload.Size` against `Limits.MaxBytes` before opening and enforces streaming `MaxBytes` while reading.
-
-### 3. XML injection during generation
-
-- **Threat:** Unescaped `<`, `>`, `&`, `"`, or control characters in invoice fields (party names, notes, item descriptions, attributes) could break XML well-formedness or inject elements/attributes.
-- **Mitigation:** `xmlWriter` escapes all element character data (`&`, `<`, `>`, `"`, `\r`) and attribute values (`&`, `<`, `>`, `"`, `\r`, `\n`, `\t`). Element tag names and attribute names in core serialization are fixed constants, except caller-supplied `XMLAttr` slices on `LegalEntity`, `Item`, `PaymentMeans`, and `TaxCategory` which callers control.
-
-### 4. Arbitrary file read and OOM via `Attachment.FilePath`
-
-- **Threat:** If an application populates `Attachment.FilePath` from untrusted user input, serializing the invoice could read arbitrary server files, block on a FIFO/device, or exhaust memory on a large file.
-- **Mitigation:**
-  - `Reader` never populates `Attachment.FilePath` from XML input; parsed embedded binaries only populate `Base64Content`, `FileName`, and `MimeType`.
-  - `Generator` supports disabling filesystem reads altogether via `WithAllowFileAttachments(false)` (`ErrAttachmentIO`). In the Laravel adapter, `Config.AllowFileAttachments` defaults to `false`, requiring explicit opt-in before `Attachment.FilePath` can read local files.
-  - When enabled, `Generator` rejects NUL bytes in `FilePath`, checks `os.Stat` to require a regular file (`Mode().IsRegular()`), and bounds reads to `MaxAttachmentBytes` (default 25 MiB) using `io.LimitReader` (`ErrAttachmentTooLarge`).
-  - Applications must never pass untrusted user-controlled paths to `Attachment.FilePath`; use `Base64Content` with validated bytes instead.
-
-### 5. HTTP response header injection (Laravel adapter)
-
-- **Threat:** A caller-supplied filename containing CR/LF, quotes, or path separators in `Content-Disposition` could corrupt headers or mislead browsers.
-- **Mitigation:** The Laravel adapter sanitizes download filenames to printable ASCII (stripping directory components, non-ASCII bytes, control characters, quotes, and backslashes) and sets `Content-Type: application/xml; charset=utf-8` plus `X-Content-Type-Options: nosniff`.
-
-### 6. Non-finite floating-point values
-
-- **Threat:** `NaN` or `±Inf` amounts or quantities produce invalid UBL decimals (`NaN`, `Inf`).
-- **Mitigation:** Both `Generator` and `Reader` reject non-finite floats with `ErrInvalidNumber`.
+| **XML External Entity (XXE) & SSRF** | `<!DOCTYPE ...>` declaring external `SYSTEM`/`PUBLIC` entities or parameter entities (`%xxe;`) referencing local files or internal URLs. | The reader reads through Go's `encoding/xml`, which resolves no external entity and fetches no resource, and checks the document before and beside it. Every `<!DOCTYPE ...>` and `<!ENTITY` directive is refused at once with `ErrUnsafeXML`. |
+| **Entity expansion bomb (Billion Laughs)** | Internal `<!ENTITY>` definitions expanding exponentially in memory. | DTDs are refused (`ErrUnsafeXML`), and only the five XML 1.0 predefined entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) plus numeric character references of digits (`&#...;`, `&#x...;`) are read; any other reference fails with `ErrMalformedXML`. |
+| **Memory exhaustion via oversized input** | Multi-hundred-megabyte XML upload or oversized embedded base64 attachment; a long namespace name that many elements are in. | `Limits.MaxBytes` (default 10 MiB) is checked before parsing begins, on a byte slice and on a stream; `Limits.MaxTokenBytes` (default 10 MiB) bounds the character data, CDATA and attributes of the document, the name and the value of a namespace declaration counted. Every element shares the namespace name of its declaration and holds no copy: a document of 1 MB with a namespace name of that size and 2,000 elements holds 6 MB, and one of 10 MB with 100,000 elements holds 78 MB, with the garbage collector off. |
+| **Stack overflow via deep nesting** | Pathologically nested XML elements (`<a><a><a>...`) thousands of levels deep. | `Limits.MaxDepth` (default 64) is enforced on every start element; exceeding it returns `ErrDepthLimitExceeded`. |
+| **CPU / allocation DoS via element or attribute flood** | Millions of empty XML elements or thousands of attributes on a single element, and thousands of namespace declarations that every later name is looked up through. | `Limits.MaxElements` (default 100,000) and `Limits.MaxAttributes` (default 64, namespace declarations counted) abort parsing at once with `ErrElementLimitExceeded` and `ErrAttributeLimitExceeded`. At most 256 namespace declarations are in scope at one time (`MaxNamespaceDeclarations`), the declarations of the open elements, so a lookup walks at most that many bindings. Both limits are checked before the name of an element is looked up. |
+| **Super-linear parsing time** | A document shaped so that the time to read it grows faster than its size: a comment after every character of a text, the most declarations the cap allows in scope under every name, or namespaces whose names are megabytes long. | The reader makes one pass over the events and one over the tree. `TestReadingTimeGrowsWithTheDocument` and `TestReadingTimeGrowsWithCommentsInText` (`security_test.go`) compare an invoice with ten times the lines or the comments: less than forty times as long. `TestReadingTimeGrowsWithDeclarations` does the same for a document whose elements carry the most namespace declarations the cap allows in scope, with every name looked up through all of them. Two namespaces are compared by what they are, never by the bytes of their names: `TestReadingTimeDoesNotDependOnTheLengthOfANamespaceName` reads elements with 64 attributes in two namespaces of 4 MB, 200 of them in under a second over the declarations alone, and ten times the elements in less than forty times as long. A document filled to just under 10 MB with 64 attributes on every element is read in under a second. |
+| **XML that the parser under the reader reads although XML 1.0 refuses it, or a namespace that is not the one the document writes** | `xmlns:p=""`, `<?xmL version="1.0"?>`, `<xmlns:a/>`, a declaration that binds a reserved prefix, two attributes with one name in one namespace, a `<` in an attribute value, two attributes without whitespace between them, a reference after the root element, a character XML 1.0 does not allow in a comment or an instruction, a declaration of another shape; a namespace written with a character reference (`xmlns:cac="…Components&#45;2"`) or with a space in it (`…Components-2 `), which would make the reader look for lines in a namespace that nothing is in, so that an invoice was read without its lines. | The reader checks each of these over `encoding/xml`, which reads some of them (`security_test.go`: `TestNamesAndNamespacePrefixes`, `TestTheXMLDeclarationHasOneShape`, `TestANamespaceNameIsAURI`, `TestTwoAttributesMayNotHaveOneNameInOneNamespace`, `TestReferenceAndCDataOutsideTheRootAreRefused`, `TestCharacterReferencesHoldDigitsOnly`). A declaration is read on the decoded, normalized value of the attribute, as every attribute value is, and a namespace name that is not a URI is refused, as PHP's parser refuses it. |
+| **Arbitrary local file read via `Attachment.FilePath`** | Untrusted caller or deserialized data setting `FilePath` to `/etc/passwd` before calling the generator. | `Reader` never populates `Attachment.FilePath` (embedded attachments are read into `Base64Content`). In the Laravel adapter `Config.AllowFileAttachments` is off by default; with file attachments off, a path is refused before anything on disk is looked at, with the same error whether or not the file exists. When they are on (the default of the root package, as in PHP), file reads are capped by `MaxAttachmentBytes` (default 10 MiB) and only regular files are read. Applications should put the bytes into `Base64Content`, and give the generator only paths of a directory they control. |
+| **XML injection / malformed output** | Unescaped `<`, `>`, `&`, `"`, or a control character XML 1.0 does not allow in text or an attribute value; an attribute name that is not an XML name, a prefixed name, `xmlns`, or two attributes with one name. | Every text and attribute value is escaped. A character XML 1.0 does not allow is refused with `ErrValidation`, so the output can always be parsed. An attribute name must be an XML name without a prefix, and a duplicate is refused. No float reaches the writer: amounts are `Decimal`, and `DecimalFromFloat` refuses `NaN` and the infinities with `ErrInvalidNumber`. |
+| **A document the schema refuses** | A model that the generator of the PHP package writes although the UBL 2.1 schema refuses it, or an attribute the schema does not declare. | The generator writes the children of every element in the order of the schemas and refuses what they refuse (`xsd_order_test.go`, `conformance_test.go`): a required child that is missing, an element the schema has no place for, and an attribute the schema does not declare on the element. It does not check values. |
+| **A typed value that is not of its type** | `cbc:IssueDate` of `2026-02-30` or `2026-2-3`, an amount of `100abc.50` or `1e3`, `cbc:CopyIndicator` of `yes`, `cbc:ChargeIndicator` of `yes`, or an allowance or charge without its indicator. PHP rolls the date over to March, reads 100 and 1000, takes `yes` as true, and reads an allowance from any text but `true`. | Refused with an error that names the element: `cbc:IssueDate is not a date`. |
+| **Document text in an error or a log** | An error that repeats the text of the document lands in a log with amounts, names and account numbers. | A parse error names the reason and the byte offset, or for a value that is not of its type the element, never the text of the document. `ErrUnsupportedDocument` names no element or namespace of the document. Every format verb of a `Decimal` prints no digit. |
+| **Cross-request state leakage / data races** | Concurrent invoice generation or parsing with different currencies in a web server. | No global mutable state: the currency and the limits are options of each call or fields of an immutable configuration. `TestGeneratorIsThreadSafeAcrossConcurrentCurrencies` runs it under the race detector in CI. |
+| **Panics on malformed input** | Truncated UTF-8, unclosed tags, malformed dates/numbers, duplicate or missing required tags. | Every malformed input returns an error value. No file of the two packages that is not a test imports `unsafe`. |
+| **Validation / business-rule bypass** | Relying solely on XML parsing for EN 16931 / Peppol semantic compliance or monetary arithmetic checks. | Documented in `docs/security.md`: this package builds and parses UBL XML structures and enforces structural/resource safety limits; applications must still verify business rules (line totals match `LegalMonetaryTotal`, VAT calculations, Peppol Schematron rules) before posting invoices to ledgers. |
 
 ## Verification
 
-- Unit tests in `reader_test.go` exercise XXE/DOCTYPE rejection, billion laughs rejection, and every resource limit (`MaxBytes`, `MaxDepth`, `MaxElements`, `MaxAttributes`, `MaxTokenBytes`).
-- Go fuzz targets `FuzzParse` and `FuzzFormatNumber` in `fuzz_test.go` with committed seed corpus under `testdata/fuzz/`.
-- `synthetic_data_test.go` scans the repository to ensure no checksum-valid IBAN or Belgian enterprise number appears in tests, fixtures, or docs.
+- `security_test.go` covers DTD/XXE rejection, unknown entity rejection, oversized input, excessive nesting depth, element floods, attribute floods, text-size limits, invalid UTF-8, non-finite numbers, text that is not a decimal, disabled file attachments, and the time and the memory a document takes.
+- `conformance_test.go` compares the port with PHP on 183 fixtures: 80 documents read, 46 written, 22 validations, 27 number formats and 8 code lists; `security_test.go` has what XML 1.0 requires and the parser under the reader does not check; `xsd_order_test.go` checks the order of the elements against the UBL 2.1 schemas; `required_children_test.go` goes through the schemas for every required child; `synthetic_data_test.go` finds no real identifier in the repository.
+- Fuzz targets `FuzzParse` and `FuzzFormatNumber` with seed corpora (`testdata/fuzz/`) read arbitrary bytes.
+- Vulnerability reports follow [SECURITY.md](../SECURITY.md).

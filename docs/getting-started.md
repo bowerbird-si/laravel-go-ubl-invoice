@@ -1,89 +1,153 @@
 # Getting started
 
-Install `laravel-go-ubl-invoice`, build your first OASIS UBL 2.1 invoice in plain Go, and register the optional Laravel for Go adapter.
+Install the module, generate a UBL 2.1 invoice, read it back, and register the package in Laravel for Go.
 
 ## Prerequisites
 
-- Go 1.27 or newer
-- For framework integration: `go.laravel.com` v0.3.0 (the core package needs no framework)
+- Go 1.27 or newer.
+- Laravel for Go 0.5 when you use the `laravelublinvoice` package. The root package needs no framework.
 
 ## Installation
 
-Add the module to your Go project:
-
-```shellscript
+```sh
 go get github.com/bowerbird-si/laravel-go-ubl-invoice
 ```
 
-## Build and parse your first invoice
+Import `github.com/bowerbird-si/laravel-go-ubl-invoice` in any program. For Laravel for Go, import `github.com/bowerbird-si/laravel-go-ubl-invoice/laravelublinvoice` as well.
 
-Start with `NewInvoice()` to populate UBL 2.1 defaults (`UBLVersionID` `"2.1"`, `CustomizationID` `"1.0"`, `InvoiceTypeCode` `380`, `DocumentCurrencyCode` `"EUR"`), then serialize with `GenerateInvoice` and parse back with `ParseInvoice`:
+## Generate and read an invoice
+
+This is [example_test.go](../example_test.go). It builds an invoice with a VAT total, writes it as XML and reads it back:
 
 ```go
-package main
+address := &ublinvoice.Address{
+	StreetName: ublinvoice.Ptr("Example Street 1"),
+	CityName:   ublinvoice.Ptr("Exampleville"),
+	PostalZone: ublinvoice.Ptr("9999"),
+	Country:    &ublinvoice.Country{IdentificationCode: ublinvoice.Ptr("BE")},
+}
+supplier := &ublinvoice.AccountingParty{Party: &ublinvoice.Party{
+	Name:          ublinvoice.Ptr("Acme Example BV"),
+	PostalAddress: address,
+}}
+customer := &ublinvoice.AccountingParty{Party: &ublinvoice.Party{
+	Name:          ublinvoice.Ptr("Beta Example NV"),
+	PostalAddress: address,
+}}
 
-import (
-	"fmt"
-	"time"
+taxScheme := &ublinvoice.TaxScheme{ID: ublinvoice.Ptr("VAT")}
+category := ublinvoice.NewTaxCategory()
+category.ID = ublinvoice.Ptr("S")
+category.IDAttributes = []ublinvoice.XMLAttr{}
+category.Percent = ublinvoice.Ptr(ublinvoice.DecimalFromInt64(21))
+category.TaxScheme = taxScheme
+taxTotal := &ublinvoice.TaxTotal{
+	TaxAmount: ublinvoice.Ptr(ublinvoice.DecimalFromInt64(21)),
+	TaxSubTotals: []*ublinvoice.TaxSubTotal{{
+		TaxableAmount: ublinvoice.Ptr(ublinvoice.DecimalFromInt64(100)),
+		TaxAmount:     ublinvoice.Ptr(ublinvoice.DecimalFromInt64(21)),
+		TaxCategory:   category,
+	}},
+}
 
-	ublinvoice "github.com/bowerbird-si/laravel-go-ubl-invoice"
-)
+invoice := ublinvoice.NewInvoice()
+invoice.ID = ublinvoice.Ptr("INV-2026-0001")
+invoice.IssueDate = ublinvoice.Date(2026, time.January, 15)
+invoice.DueDate = ublinvoice.Date(2026, time.February, 14)
+invoice.AccountingSupplierParty = supplier
+invoice.AccountingCustomerParty = customer
+invoice.TaxTotal = taxTotal
+invoice.LegalMonetaryTotal = &ublinvoice.LegalMonetaryTotal{
+	LineExtensionAmount: ublinvoice.Ptr(ublinvoice.DecimalFromInt64(100)),
+	TaxExclusiveAmount:  ublinvoice.Ptr(ublinvoice.DecimalFromInt64(100)),
+	TaxInclusiveAmount:  ublinvoice.Ptr(ublinvoice.DecimalFromInt64(121)),
+	PayableAmount:       ublinvoice.Ptr(ublinvoice.DecimalFromInt64(121)),
+}
+invoice.InvoiceLines = []*ublinvoice.InvoiceLine{{
+	ID:                  ublinvoice.Ptr("1"),
+	InvoicedQuantity:    ublinvoice.Ptr(ublinvoice.DecimalFromInt64(1)),
+	UnitCode:            ublinvoice.Ptr(ublinvoice.UnitCodeUnit),
+	LineExtensionAmount: ublinvoice.Ptr(ublinvoice.DecimalFromInt64(100)),
+	Item:                &ublinvoice.Item{Name: ublinvoice.Ptr("Monthly advisory")},
+	// An amount comes from its digits: a whole number, or text such as "19.99".
+	Price: &ublinvoice.Price{PriceAmount: ublinvoice.Ptr(ublinvoice.DecimalFromInt64(100))},
+}}
 
-func main() {
-	inv := ublinvoice.NewInvoice()
-	inv.ID = ublinvoice.Ptr("INV-2026-0001")
-	inv.IssueDate = ublinvoice.Date(2026, time.December, 15)
-	inv.AccountingSupplierParty = &ublinvoice.AccountingParty{
-		Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Supplier BV")},
-	}
-	inv.AccountingCustomerParty = &ublinvoice.AccountingParty{
-		Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Customer NV")},
-	}
-	inv.LegalMonetaryTotal = ublinvoice.NewLegalMonetaryTotal()
-	inv.LegalMonetaryTotal.LineExtensionAmount = ublinvoice.Ptr(100.0)
-	inv.LegalMonetaryTotal.TaxExclusiveAmount = ublinvoice.Ptr(100.0)
-	inv.LegalMonetaryTotal.TaxInclusiveAmount = ublinvoice.Ptr(121.0)
-	inv.LegalMonetaryTotal.PayableAmount = ublinvoice.Ptr(121.0)
+xml, err := ublinvoice.GenerateInvoice(invoice, ublinvoice.WithCurrency("EUR"))
+if err != nil {
+	panic(err)
+}
+parsed, err := ublinvoice.ParseInvoice([]byte(xml))
+if err != nil {
+	panic(err)
+}
+// A format verb prints "Decimal" for an amount, so that a log line repeats no digit; String gives the digits.
+fmt.Println(*parsed.ID, parsed.LegalMonetaryTotal.PayableAmount.String())
+```
 
-	line := ublinvoice.NewInvoiceLine()
-	line.ID = ublinvoice.Ptr("1")
-	line.InvoicedQuantity = ublinvoice.Ptr(1.0)
-	line.LineExtensionAmount = ublinvoice.Ptr(100.0)
-	line.Item = &ublinvoice.Item{Name: ublinvoice.Ptr("Consulting")}
-	line.Price = ublinvoice.NewPrice()
-	line.Price.PriceAmount = ublinvoice.Ptr(100.0)
-	inv.InvoiceLines = []*ublinvoice.InvoiceLine{line}
+It prints `INV-2026-0001 121`: an amount is read back in the form of an xsd:decimal, without trailing zeros.
 
-	xmlOutput, err := ublinvoice.GenerateInvoice(inv)
-	if err != nil {
-		panic(err)
-	}
+## Amounts
 
-	parsed, err := ublinvoice.ParseInvoice([]byte(xmlOutput))
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println(*parsed.ID, *parsed.LegalMonetaryTotal.PayableAmount)
+An amount is a `Decimal` that keeps the digits you give it. There is no float on the way, so `1.005` at two places is `1.01`:
+
+```go
+fromText, err := ublinvoice.ParseDecimal("19.99")
+if err != nil {
+	return err
+}
+fromWholeNumber := ublinvoice.DecimalFromInt64(21)
+// For a float you already have. NaN and the infinities are an error.
+fromFloat, err := ublinvoice.DecimalFromFloat(19.99)
+```
+
+`Decimal` has no arithmetic. Add, multiply and divide the amounts yourself, as decimals, before you set them. A format verb (`fmt.Println`) prints `Decimal` for an amount, so that a log line repeats no digit of a document; `String()` gives the digits.
+
+## The currency
+
+The option `ublinvoice.WithCurrency` of `GenerateInvoice`, `GenerateCreditNote` and `GenerateDebitNote` is the `currencyID` of every amount of the document. It does not set `cbc:DocumentCurrencyCode`: that is the document's own field, `EUR` until you set it. An invoice in USD needs both:
+
+```go
+// Writes an invoice in USD. Its amounts and its document currency say so.
+func invoiceInUSD(invoice *ublinvoice.Invoice) (string, error) {
+	invoice.DocumentCurrencyCode = ublinvoice.Ptr("USD")
+	return ublinvoice.GenerateInvoice(invoice, ublinvoice.WithCurrency("USD"))
 }
 ```
 
-This matches the compiled example in [`example_test.go`](../example_test.go).
+In the Laravel adapter, `Config.CurrencyID` is that option for the service.
 
-## Register with Laravel for Go
+## Register in Laravel for Go
 
-Import `laravelublinvoice` and pass `laravelublinvoice.New(...)` to `laravel.Options.Packages`:
+`laravelublinvoice.New` gives the package to list in `laravel.Options.Packages`. Its configuration holds the currency, the attachment rules and the reader limits. In a route, `laravelublinvoice.From(r)` gives the service, and `InvoiceResponse` writes the document as a download:
 
 ```go
 pkg := laravelublinvoice.New(func(cfg *laravelublinvoice.Config) {
 	cfg.CurrencyID = "EUR"
-	cfg.Limits.MaxBytes = 5 * 1024 * 1024
+	cfg.Limits.MaxDepth = 32
+	cfg.AllowFileAttachments = false
 })
 ```
 
-Inside route handlers, call `laravelublinvoice.From(r)` to generate XML download responses (`InvoiceResponse`, `CreditNoteResponse`, `DebitNoteResponse`) or parse uploaded UBL files (`ParseUpload`, `ParseInvoiceUpload`).
+In a route of your application, where `invoice` is the document to send:
+
+```go
+service := laravelublinvoice.From(r)
+response, err := service.InvoiceResponse("invoice.xml", invoice)
+if err != nil {
+	return web.Fail(err)
+}
+return response
+```
+
+[Reference](reference.md) lists the fields of `Config` and the errors.
+
+## What the port checks, and what it does not
+
+The generator writes each element in the order of the UBL 2.1 schemas. It refuses a required element that is missing, an element the schema has no place for and an attribute the schema does not declare, with an error that names the element. It does not check values, such as the number of digits of an amount, and it does not check the rules of EN 16931 or of Peppol. Validate a document with a validator for those rules before you send it.
 
 ## Next
 
-- [Building UBL documents](building-documents.md) covers Peppol BIS Billing 3.0 profiles, credit notes, debit notes, tax categories, code lists, and attachments.
-- [Reading UBL documents](reading-documents.md) covers streaming XML parsing, bounds, and error sentinels.
-- [Cookbook](cookbook.md) shows complete recipes you can adapt to your application.
+- Set the identifiers of Peppol BIS Billing 3.0 and EN 16931 in [Peppol and EN 16931](peppol-and-en16931.md).
+- Copy a recipe from the [Cookbook](cookbook.md).
+- See what the reader refuses in [Security](security.md).

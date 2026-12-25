@@ -1,91 +1,159 @@
-tagline = "Go port of num-num/ubl-invoice: build and read OASIS UBL 2.1, EN 16931, and Peppol BIS 3.0 invoices."
-lead = "Generates deterministic OASIS UBL 2.1 XML matching num-num/ubl-invoice v2.4.1 with a stdlib-only core package, parses untrusted UBL XML with bounded size, depth, element, attribute, and token limits, and integrates with Laravel for Go for uploads and XML downloads."
+tagline = "Build and read OASIS UBL 2.1 invoices, credit notes and debit notes: the XML of EN 16931 and Peppol BIS Billing 3.0."
+lead = "Go port of num-num/ubl-invoice v2.4.1. It writes every element in the order of the UBL 2.1 schemas and refuses a missing required element, an element with no place in the schema and an undeclared attribute, keeps amounts as exact decimals, reads untrusted XML within limits and without a DTD, and ships seven code lists with a package for Laravel for Go."
 install = "go get github.com/bowerbird-si/laravel-go-ubl-invoice"
 
 [[feature]]
-title = "Invoices, credit notes, and debit notes"
-text = "Build and parse OASIS UBL 2.1 Invoice, CreditNote, and DebitNote documents including self-billing type codes, billing references, and RequestedMonetaryTotal."
+title = "In the order of the UBL 2.1 schemas"
+text = "The generator writes the children of every element in the order of the schemas. It refuses a required element that is missing, an element the schema has no place for and an attribute the schema does not declare. It does not check values, such as the number of digits of an amount."
 
 [[feature]]
-title = "Peppol BIS 3.0 and EN 16931 code lists"
-text = "Ships typed constants for InvoiceTypeCode, UnitCode, UNCL5305, UNCL4461, EASCode, ICDCode, and VatExemptionCode plus EndpointID zero-padding."
+title = "Exact amounts"
+text = "Every amount is a Decimal that keeps its digits, with no float on the way: 1e23 at two places is 100000000000000000000000.00, where PHP's float gives 99999999999999991611392.00."
 
 [[feature]]
-title = "Bounded untrusted XML reader"
-text = "Rejects DOCTYPE and DTD directives (XXE/entity expansion) and enforces MaxBytes, MaxDepth, MaxElements, MaxAttributes, and MaxTokenBytes on byte slices and streams."
+title = "A bounded reader for untrusted XML"
+text = "Refuses a DOCTYPE, an unknown entity, XML that is not well-formed and a value that is not of its type, and caps the bytes, the depth, the elements, the attributes and the text. The memory grows with the document. No error repeats the document."
 
 [[feature]]
-title = "Stdlib-only core package"
-text = "Import github.com/bowerbird-si/laravel-go-ubl-invoice directly from any Go service, worker, or CLI with zero third-party dependencies."
+title = "Invoices, credit notes and debit notes"
+text = "Writes and reads the three kinds of document, with attachments held in memory, payment mandates, billing references and settlement periods."
 
 [[feature]]
-title = "Laravel for Go adapter"
-text = "Register laravelublinvoice.New() for shared currency and reader limits, bounded multipart upload parsing, and sanitized XML download responses."
+title = "Standard library only"
+text = "The root package ublinvoice imports no third-party module. Use it in a CLI tool, a worker or a server."
 
 [[feature]]
-title = "Deterministic XML and number formatting"
-text = "Reproduces num-num/ubl-invoice element ordering, half-away-from-zero monetary rounding, and XML escaping without global mutable state."
+title = "A package for Laravel for Go"
+text = "laravelublinvoice.New registers a service with the currency and the limits of its configuration, which writes a document, reads an upload within the limits and answers with a download."
+
+[[feature]]
+title = "495 standard code-list constants"
+text = "Typed constants for InvoiceTypeCode, UNCL5305, UNCL4461, UnitCode, EASCode, ICDCode, and VatExemptionCode."
 
 [[example]]
-title = "Generate and parse a UBL 2.1 invoice"
-text = "Use NewInvoice() for UBL 2.1 defaults, serialize with GenerateInvoice, and parse back with ParseInvoice."
+title = "Generate and read a UBL 2.1 invoice"
 lang = "go"
-code = '''
-inv := ublinvoice.NewInvoice()
-inv.ID = ublinvoice.Ptr("INV-2026-0001")
-inv.IssueDate = ublinvoice.Date(2026, time.December, 15)
-inv.AccountingSupplierParty = &ublinvoice.AccountingParty{
-	Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Supplier BV")},
-}
-inv.AccountingCustomerParty = &ublinvoice.AccountingParty{
-	Party: &ublinvoice.Party{Name: ublinvoice.Ptr("Example Customer NV")},
-}
-inv.LegalMonetaryTotal = ublinvoice.NewLegalMonetaryTotal()
-inv.LegalMonetaryTotal.PayableAmount = ublinvoice.Ptr(121.0)
-inv.InvoiceLines = []*ublinvoice.InvoiceLine{ublinvoice.NewInvoiceLine()}
+code = """
+package main
 
-xmlOutput, err := ublinvoice.GenerateInvoice(inv)
-if err != nil {
-	return err
-}
-parsed, err := ublinvoice.ParseInvoice([]byte(xmlOutput))
-'''
+import (
+	"fmt"
+	"time"
 
-[[example]]
-title = "Parse untrusted UBL XML with custom bounds"
-text = "Configure Reader limits and handle Invoice, CreditNote, or DebitNote documents safely."
-lang = "go"
-code = '''
-reader := ublinvoice.NewReader(
-	ublinvoice.WithMaxBytes(4*1024*1024),
-	ublinvoice.WithMaxDepth(32),
-	ublinvoice.WithMaxElements(25_000),
+	ublinvoice "github.com/bowerbird-si/laravel-go-ubl-invoice"
 )
 
-doc, err := reader.ParseReader(body)
-if err != nil {
-	return err
+func main() {
+	address := &ublinvoice.Address{
+		StreetName: ublinvoice.Ptr("Example Street 1"),
+		CityName:   ublinvoice.Ptr("Exampleville"),
+		PostalZone: ublinvoice.Ptr("9999"),
+		Country:    &ublinvoice.Country{IdentificationCode: ublinvoice.Ptr("BE")},
+	}
+	supplier := &ublinvoice.AccountingParty{Party: &ublinvoice.Party{
+		Name:          ublinvoice.Ptr("Acme Example BV"),
+		PostalAddress: address,
+	}}
+	customer := &ublinvoice.AccountingParty{Party: &ublinvoice.Party{
+		Name:          ublinvoice.Ptr("Beta Example NV"),
+		PostalAddress: address,
+	}}
+
+	price, err := ublinvoice.ParseDecimal("100.00")
+	if err != nil {
+		panic(err)
+	}
+	taxScheme := &ublinvoice.TaxScheme{ID: ublinvoice.Ptr("VAT")}
+	category := ublinvoice.NewTaxCategory()
+	category.ID = ublinvoice.Ptr("S")
+	category.IDAttributes = []ublinvoice.XMLAttr{}
+	category.Percent = ublinvoice.Ptr(ublinvoice.DecimalFromInt64(21))
+	category.TaxScheme = taxScheme
+	taxTotal := &ublinvoice.TaxTotal{
+		TaxAmount: ublinvoice.Ptr(ublinvoice.DecimalFromInt64(21)),
+		TaxSubTotals: []*ublinvoice.TaxSubTotal{{
+			TaxableAmount: ublinvoice.Ptr(ublinvoice.DecimalFromInt64(100)),
+			TaxAmount:     ublinvoice.Ptr(ublinvoice.DecimalFromInt64(21)),
+			TaxCategory:   category,
+		}},
+	}
+
+	invoice := ublinvoice.NewInvoice()
+	invoice.ID = ublinvoice.Ptr("INV-2026-0001")
+	invoice.IssueDate = ublinvoice.Date(2026, time.January, 15)
+	invoice.DueDate = ublinvoice.Date(2026, time.February, 14)
+	invoice.AccountingSupplierParty = supplier
+	invoice.AccountingCustomerParty = customer
+	invoice.TaxTotal = taxTotal
+	invoice.LegalMonetaryTotal = &ublinvoice.LegalMonetaryTotal{
+		LineExtensionAmount: ublinvoice.Ptr(ublinvoice.DecimalFromInt64(100)),
+		TaxExclusiveAmount:  ublinvoice.Ptr(ublinvoice.DecimalFromInt64(100)),
+		TaxInclusiveAmount:  ublinvoice.Ptr(ublinvoice.DecimalFromInt64(121)),
+		PayableAmount:       ublinvoice.Ptr(ublinvoice.DecimalFromInt64(121)),
+	}
+	invoice.InvoiceLines = []*ublinvoice.InvoiceLine{{
+		ID:                  ublinvoice.Ptr("1"),
+		InvoicedQuantity:    ublinvoice.Ptr(ublinvoice.DecimalFromInt64(1)),
+		UnitCode:            ublinvoice.Ptr(ublinvoice.UnitCodeUnit),
+		LineExtensionAmount: ublinvoice.Ptr(ublinvoice.DecimalFromInt64(100)),
+		Item:                &ublinvoice.Item{Name: ublinvoice.Ptr("Monthly advisory")},
+		// An amount comes from its digits: a whole number, or text such as "19.99".
+		Price: &ublinvoice.Price{PriceAmount: ublinvoice.Ptr(price)},
+	}}
+
+	xml, err := ublinvoice.GenerateInvoice(invoice, ublinvoice.WithCurrency("EUR"))
+	if err != nil {
+		panic(err)
+	}
+	parsed, err := ublinvoice.ParseInvoice([]byte(xml))
+	if err != nil {
+		panic(err)
+	}
+
+	if *parsed.ID != "INV-2026-0001" {
+		panic("the ID is not read back")
+	}
+	payable, err := ublinvoice.ParseDecimal("121")
+	if err != nil {
+		panic(err)
+	}
+	if parsed.LegalMonetaryTotal.PayableAmount.Cmp(payable) != 0 {
+		panic("the payable amount is not read back")
+	}
+	fmt.Println(xml)
 }
-if doc.Kind == ublinvoice.DocumentCreditNote {
-	fmt.Println(*doc.CreditNote.ID)
-}
-'''
+"""
 
 [[example]]
-title = "Serve XML downloads and parse uploads in Laravel for Go"
-text = "Register laravelublinvoice.New() and resolve the service from requests with laravelublinvoice.From(r)."
+title = "Classify a parse error"
 lang = "go"
-code = '''
-pkg := laravelublinvoice.New(func(cfg *laravelublinvoice.Config) {
-	cfg.CurrencyID = "EUR"
-	cfg.Limits.MaxBytes = 2 * 1024 * 1024
-})
-
-route.Get("/invoices/sample.xml", func(r *web.Request) *web.Response {
-	res, err := laravelublinvoice.From(r).InvoiceResponse("INV-2026-0001.xml", inv)
-	if err != nil {
-		return web.Fail(err)
+code = """
+// Recipe 4: a parse error as a short answer for a user or a log. No error holds the text of the
+// document: a malformed one names the reason and the byte offset, a value of the wrong type names the
+// element.
+func classifyParseError(xml []byte) string {
+	_, err := ublinvoice.Parse(xml)
+	switch {
+	case err == nil:
+		return "ok"
+	case errors.Is(err, ublinvoice.ErrUnsafeXML):
+		return "rejected: DTD/XXE disallowed"
+	case errors.Is(err, ublinvoice.ErrInputTooLarge):
+		return "rejected: payload too large"
+	case errors.Is(err, ublinvoice.ErrDepthLimitExceeded),
+		errors.Is(err, ublinvoice.ErrElementLimitExceeded),
+		errors.Is(err, ublinvoice.ErrAttributeLimitExceeded),
+		errors.Is(err, ublinvoice.ErrNamespaceLimitExceeded),
+		errors.Is(err, ublinvoice.ErrTokenTooLarge):
+		return "rejected: XML structure limit exceeded"
+	case errors.Is(err, ublinvoice.ErrUnsupportedDocument):
+		return "rejected: unsupported root element"
+	case errors.Is(err, ublinvoice.ErrMalformedXML),
+		errors.Is(err, ublinvoice.ErrInvalidDate),
+		errors.Is(err, ublinvoice.ErrInvalidNumber):
+		return "rejected: malformed XML or a value of the wrong type"
+	default:
+		return "rejected: other UBL error"
 	}
-	return res
-})
-'''
+}
+"""

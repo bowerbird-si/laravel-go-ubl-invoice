@@ -1,19 +1,21 @@
-# laravel-go-ubl-invoice
+# UBL Invoice for Laravel for Go
 
-Go port of [`num-num/ubl-invoice`](https://github.com/num-num/ubl-invoice): build and read OASIS UBL 2.1, EN 16931, and Peppol BIS Billing 3.0 invoices, credit notes, and debit notes in Go and Laravel for Go.
+Go port of `num-num/ubl-invoice` v2.4.1 for building and reading OASIS UBL 2.1 invoices, credit notes and debit notes: the XML that EN 16931 and Peppol BIS Billing 3.0 use.
 
-The root package (`ublinvoice`) uses only the Go standard library and produces byte-comparable XML for the same inputs while bounding untrusted XML reads by byte size, nesting depth, element count, attribute count, and token size. The `laravelublinvoice` subpackage integrates with Laravel for Go for application configuration, upload parsing, and XML download responses.
+The root package `ublinvoice` (`github.com/bowerbird-si/laravel-go-ubl-invoice`) uses only the standard library. The `laravelublinvoice` package is the adapter for Laravel for Go, with a package to register, a configuration, a service and responses.
 
-| If you want to… | Read |
+The port writes every element in the order of the UBL 2.1 schemas. It does not check the rules of EN 16931 or of Peppol, and nothing on these pages is legal or tax advice: run a validator, and decide the codes and amounts of a real invoice yourself.
+
+## Reading order
+
+| If you want to... | Read |
 | --- | --- |
-| Install the module and generate your first UBL invoice | [Getting started](getting-started.md) |
-| Build invoices, credit notes, debit notes, Peppol BIS 3.0 profiles, and attachments | [Building UBL documents](building-documents.md) |
-| Parse untrusted UBL XML streams and match error sentinels | [Reading UBL documents](reading-documents.md) |
-| Follow end-to-end recipes for EN 16931, credit notes, and Laravel routes | [Cookbook](cookbook.md) |
-| Map PHP `num-num/ubl-invoice` classes and methods to Go | [Migrating from PHP](migrating-from-php.md) |
-| Diagnose validation, XML parsing, or resource-limit failures | [Troubleshooting](troubleshooting.md) |
-| Review trust boundaries, XML parser limits, and attachment safety | [Security](security.md) |
-
-See the [README](../README.md#differences-from-php) for the summary of deliberate differences from the PHP package.
+| Install the module and generate your first invoice | [Getting started](getting-started.md) |
+| Set the identifiers and attributes of Peppol BIS Billing 3.0 and EN 16931 | [Peppol and EN 16931](peppol-and-en16931.md) |
+| Copy working recipes for invoices, credit notes, uploads and errors | [Cookbook](cookbook.md) |
+| Look up configuration, limits, errors, and code lists | [Reference](reference.md) |
+| Move existing PHP `num-num/ubl-invoice` code to Go | [Migrating from PHP](migrating-from-php.md) |
+| Diagnose validation failures and XML parsing errors | [Troubleshooting](troubleshooting.md) |
+| Review XXE protection, reader bounds, and attachment rules | [Security](security.md) |
 
 Community package, not affiliated with Laravel.

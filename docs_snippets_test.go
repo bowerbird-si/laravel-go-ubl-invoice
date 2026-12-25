@@ -5,6 +5,7 @@ package ublinvoice_test
 // snippets as the Rust port's `tests/docs_snippets.rs`.
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -276,5 +277,76 @@ func TestExemptionReasonSnippet(t *testing.T) {
 	category := parsed.TaxTotal.TaxSubTotals[0].TaxCategory
 	if category.ID == nil || *category.ID != "AE" || category.TaxExemptionReasonCode == nil || *category.TaxExemptionReasonCode != "VATEX-EU-AE" {
 		t.Fatalf("the category is not read back: %+v", category)
+	}
+}
+
+// "Amounts" of docs/getting-started.md: text, a whole number, and a float that is already there.
+func amounts() (fromText, fromWholeNumber, fromFloat ublinvoice.Decimal, err error) {
+	fromText, err = ublinvoice.ParseDecimal("19.99")
+	if err != nil {
+		return
+	}
+	fromWholeNumber = ublinvoice.DecimalFromInt64(21)
+	// For a float you already have. NaN and the infinities are an error.
+	fromFloat, err = ublinvoice.DecimalFromFloat(19.99)
+	return
+}
+
+func TestAmountsSnippet(t *testing.T) {
+	fromText, fromWholeNumber, fromFloat, err := amounts()
+	if err != nil || fromText.String() != "19.99" || fromWholeNumber.String() != "21" || fromFloat.String() != "19.99" {
+		t.Fatalf("%s %s %s %v", fromText, fromWholeNumber, fromFloat, err)
+	}
+	// 1.005 at two places is 1.01: no float is on the way.
+	one := ublinvoice.DecimalFromInt64(1)
+	if got := ublinvoice.FormatNumberFixed(one, 2); got != "1.00" {
+		t.Fatalf("FormatNumberFixed(1, 2) = %q", got)
+	}
+	half, _ := ublinvoice.ParseDecimal("1.005")
+	if got := ublinvoice.FormatNumberFixed(half, 2); got != "1.01" {
+		t.Fatalf("FormatNumberFixed(1.005, 2) = %q", got)
+	}
+	for _, name := range []string{"NaN", "Inf", "+Inf"} {
+		if _, err := ublinvoice.DecimalFromFloat(math.Inf(1)); err == nil {
+			t.Fatalf("an infinity %s is taken", name)
+		}
+	}
+	if _, err := ublinvoice.DecimalFromFloat(math.NaN()); err == nil {
+		t.Fatal("NaN is taken")
+	}
+}
+
+// "Side by side" of docs/migrating-from-php.md.
+func roundtrip(supplier, customer *ublinvoice.AccountingParty, totals *ublinvoice.LegalMonetaryTotal, line *ublinvoice.InvoiceLine) (string, error) {
+	invoice := ublinvoice.NewInvoice()
+	invoice.ID = ublinvoice.Ptr("INV-2026-0001")
+	invoice.IssueDate = ublinvoice.Date(2026, time.January, 15)
+	invoice.AccountingSupplierParty = supplier
+	invoice.AccountingCustomerParty = customer
+	invoice.LegalMonetaryTotal = totals
+	invoice.InvoiceLines = []*ublinvoice.InvoiceLine{line}
+
+	return ublinvoice.GenerateInvoice(invoice, ublinvoice.WithCurrency("EUR"))
+}
+
+func read(xml []byte) error {
+	_, err := ublinvoice.NewReader().Parse(xml)
+	return err
+}
+
+func TestSideBySideSnippet(t *testing.T) {
+	supplier, customer := snippetParties()
+	xml, err := roundtrip(supplier, customer,
+		&ublinvoice.LegalMonetaryTotal{PayableAmount: ublinvoice.Ptr(ublinvoice.Zero())},
+		&ublinvoice.InvoiceLine{ID: ublinvoice.Ptr("1"), LineExtensionAmount: ublinvoice.Ptr(ublinvoice.Zero()),
+			Item: &ublinvoice.Item{Name: ublinvoice.Ptr("Advisory hours")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(xml, "<cbc:ID>INV-2026-0001</cbc:ID>") || !strings.Contains(xml, "<cbc:IssueDate>2026-01-15</cbc:IssueDate>") {
+		t.Errorf("the XML has not the ID and the issue date:\n%s", xml)
+	}
+	if err := read([]byte(xml)); err != nil {
+		t.Fatal(err)
 	}
 }

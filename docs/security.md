@@ -1,40 +1,37 @@
 # Security
 
-Understand the trust boundaries, untrusted XML parser limits, attachment file safeguards, and HTTP response protections enforced by `laravel-go-ubl-invoice`.
+What the package refuses when it reads a document, what it checks when it writes one, and what your application must still do.
 
-Report security vulnerabilities privately through GitHub private vulnerability reporting as described in [SECURITY.md](../SECURITY.md). The detailed threat analysis lives in [design/threat-model.md](../design/threat-model.md).
+## Reading a document
 
-## Untrusted XML reader limits
+- **No DTD and no external entity:** every `<!DOCTYPE …>` declaration is refused with `ErrUnsafeXML`. The reader fetches no file and no URL.
+- **Entities:** only the five predefined entities and numeric character references are read. An unknown entity is `ErrMalformedXML`.
+- **Well-formedness:** the declaration must come first, say XML 1.0 in UTF-8 and have the shape XML 1.0 gives it. Content outside the root, a second root, a prefix that is not declared, a prefix declared to no namespace (`xmlns:p=""`), a namespace name that is not a URI, the prefix `xmlns` in a name, a declaration that binds a reserved prefix, two attributes with one name in one namespace, an instruction whose target is `xml` in another case, an invalid character reference, a character XML 1.0 does not allow, `]]>` in character data, a `<` in an attribute value and two attributes without whitespace between them are refused. The reader checks this over the parser under it, which reads some of it and has the name tables of the Fourth Edition of XML 1.0: a name that starts with U+0387, with a character of the planes 1 to 14 or with U+F900 is refused here, where PHP's parser reads it. `security_test.go` has each case.
+- **Limits:** `Limits` caps the input (10 MiB), the depth (64), the elements (100,000), the attributes on one element (64, namespace declarations counted) and the text (10 MiB, the name and the value of a namespace declaration counted as every attribute is). At most 256 namespace declarations are in scope at one time, whatever their number in the document: some libraries declare a namespace again on every element. Each is checked while the document is read, before the name of an element is looked up, not after.
+- **Memory:** every element in one namespace shares the one name of its declaration; none holds a copy, so the memory grows with the document and not with the number of elements in a namespace. A document of 1 MB with 2,000 elements in one namespace of that size holds 6 MB; one of 10 MB with 100,000 elements holds 78 MB (measured with the garbage collector off, so that nothing is freed while it is read).
+- **Time:** the time to read grows with the size of the document. `TestReadingTimeGrowsWithTheDocument` in `security_test.go` compares an invoice with ten times the lines. `TestReadingTimeGrowsWithDeclarations` does the same for a document whose elements carry the most namespace declarations the cap allows in scope, with every name looked up through all of them: ten times the elements take less than forty times as long. Two namespaces are compared by what they are and never by the bytes of their names, however long a document makes them: `TestReadingTimeDoesNotDependOnTheLengthOfANamespaceName` reads 200 elements with 64 attributes in two namespaces of 4 MB in under a second over the declarations alone.
+- **Values:** a date, a time, a number or a boolean whose text is not of its XML Schema type is refused, for example `cbc:IssueDate is not a date`. PHP rolls such a date over to the next month and reads the start of such a number. `cbc:ChargeIndicator` is a boolean of XML Schema: `1` and `true` are a charge, and other text is refused. An allowance or charge without the indicator is refused too, as the schema requires it; PHP reads an allowance there, and from any text but `true`.
+- **No document text in an error:** a parse error names the reason and the byte offset, or for a value that is not of its type the element, never the text of the document. A format verb prints `Decimal` for an amount. A log line with an error repeats nothing of the invoice.
+- **Attachments:** the reader never takes a file path from a document. An embedded attachment stays as its base64 text until you call `DecodedBytes`.
 
-`Reader` treats all input XML as untrusted and enforces five independent limits (`DefaultLimits()`):
+## Writing a document
 
-- **`MaxBytes` (default 10 MiB):** Checked before decoding byte slices and enforced incrementally on `io.Reader` streams so oversized payloads cannot exhaust memory (`ErrInputTooLarge`).
-- **`MaxDepth` (default 64):** Bounds element nesting depth (`ErrDepthLimitExceeded`).
-- **`MaxElements` (default 100,000):** Bounds total XML elements per document (`ErrElementLimitExceeded`).
-- **`MaxAttributes` (default 64):** Bounds attributes per element (`ErrAttributeLimitExceeded`).
-- **`MaxTokenBytes` (default 5 MiB):** Bounds any single text, attribute value, comment, or processing instruction token (`ErrTokenTooLarge`).
+- **Escaping:** text and attribute values are escaped. A character XML 1.0 does not allow is refused instead of being written in a form no parser reads.
+- **Names:** an attribute name must be an XML name without a prefix, and two attributes with one name are refused.
+- **The schema:** the children of each element follow the UBL 2.1 schemas. A required element that is missing, an element the schema has no place for and an attribute the schema does not declare on the element are refused. Values are not checked: an amount may have more digits than the schema's type accepts. `xsd_order_test.go` checks the order of the elements of every write case against the schemas.
+- **Files:** `Attachment.FilePath` is read only while file attachments are allowed: in the root package by default, as the PHP package does, with `ublinvoice.WithAllowFileAttachments(false)` off; in the Laravel adapter off by default, with `Config.AllowFileAttachments`. Never more than `MaxAttachmentBytes` (10 MiB).
+- **No float:** no float reaches the output. `DecimalFromFloat` refuses `NaN` and the infinities.
+- **No global state:** limits and the currency are options of each call or fields of a configuration. Two goroutines share no mutable state.
 
-### DTD and entity expansion protection
+No file of the two packages that is not a test imports `unsafe`. The fuzz target `FuzzParse` reads arbitrary bytes, and its seeds are in `testdata/fuzz`.
 
-`Reader` decodes XML with `Strict = true`, restricts entity expansion to the five predefined XML entities and numeric character references, and rejects any `<!DOCTYPE ...>` or DTD directive with `ErrUnsafeXML`. External entities (XXE) and recursive entity expansion ("billion laughs") are blocked.
+## What your application must still do
 
-## Attachment file paths
+- **Check the business rules and the arithmetic.** The package reads and writes UBL XML. Verify line totals and tax sums, look for duplicate invoice numbers, and run a validator for the rules of EN 16931 or of Peppol before you book an invoice or trigger a payment.
+- **Keep attachments in memory.** Put the bytes into `Attachment.Base64Content`. If you turn file attachments on, give only paths from a list you control: a path that came from a request must not reach the generator.
+- **Check external references.** `Attachment.ExternalReference` holds a URI from a document. Before you show it as a link or fetch it, check its scheme and host.
+- **Set the limits for your endpoint.** Lower `Limits.MaxBytes` and `Limits.MaxTokenBytes` where no large attachment is expected. Reading a document of 10 MiB takes a noticeable fraction of a second; the limit is the guard.
 
-When generating XML, `Attachment.FilePath` reads a file from the local filesystem. To limit risk:
+## Reporting a vulnerability
 
-- `Reader` never populates `Attachment.FilePath` from parsed XML; decoded attachments only populate `Base64Content`, `FileName`, and `MimeType`.
-- `Generator` rejects NUL bytes in `FilePath`, verifies via `os.Stat` that the target is a regular file (rejecting directories, FIFOs, and device nodes), caps reads to `MaxAttachmentBytes` (default 25 MiB, configurable with `WithMaxAttachmentBytes`), and can disable file path reads completely via `WithAllowFileAttachments(false)`.
-- `laravelublinvoice.DefaultConfig()` sets `AllowFileAttachments = false` by default so web applications cannot accidentally read server files unless they explicitly opt in.
-
-**Application responsibility:** Never copy untrusted user-supplied paths into `Attachment.FilePath`. When attaching user-provided files, read and validate them in your application layer and pass base64 data via `Attachment.Base64Content` with an explicit `Attachment.MimeType`.
-
-## Laravel adapter protections
-
-- `Service.ParseUpload` checks `upload.Size` and `os.File.Stat().Size()` against `Limits.MaxBytes` and requires a regular file before passing the stream to `Reader.ParseReader`.
-- `XMLResponse` sets `Content-Type: application/xml; charset=utf-8` and `X-Content-Type-Options: nosniff`, and sanitizes `Content-Disposition` filenames by stripping directory segments, control characters (`\r`, `\n`, NUL), quotes, semicolons, and backslashes.
-
-## Application responsibilities
-
-- Validate business totals, VAT rates, IBAN/BIC formats, and Peppol participant identifiers in your domain layer before sending or booking invoices.
-- Apply authentication, authorization, and rate limiting to HTTP routes that accept uploaded UBL XML or generate invoices.
-- Keep `Limits` as tight as your application allows; only increase `MaxBytes` or `MaxTokenBytes` on endpoints that expect large embedded PDFs.
+Follow [SECURITY.md](../SECURITY.md). The threat model is in [design/threat-model.md](../design/threat-model.md).
