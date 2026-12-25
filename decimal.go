@@ -193,14 +193,10 @@ func (d Decimal) Format(f fmt.State, verb rune) {
 	_, _ = io.WriteString(f, "Decimal")
 }
 
-// integerDigits and fractionDigits give the digits to the formatter.
+// integerDigits gives the digits before the point to the formatter: "0" when there are none.
 func (d Decimal) integerDigits() string {
 	if d.integer == "" {
 		return "0"
 	}
 	return d.integer
-}
-
-func (d Decimal) fractionDigits() string {
-	return d.fraction
 }

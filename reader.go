@@ -339,10 +339,7 @@ func parseDocument(data []byte, limits Limits) (*Document, error) {
 // checkXMLDeclaration reads the XML declaration before encoding/xml does: that refuses another
 // version or encoding with an error of its own, and says which of the two the document has.
 func checkXMLDeclaration(data []byte) error {
-	head := data
-	if bytes.HasPrefix(head, utf8BOM) {
-		head = head[len(utf8BOM):]
-	}
+	head := bytes.TrimPrefix(data, utf8BOM)
 	if len(head) < 6 || !strings.EqualFold(string(head[:5]), "<?xml") || strings.IndexByte(xmlSpace, head[5]) < 0 {
 		return nil
 	}
@@ -441,14 +438,6 @@ func boolField(n *xmlNode, tag string) (*bool, error) {
 	default:
 		return nil, fmt.Errorf("%w: cbc:%s is not true or false", ErrMalformedXML, tag)
 	}
-}
-
-// attrString gives the attribute when the element has it.
-func attrString(n *xmlNode, name string) *string {
-	if n == nil {
-		return nil
-	}
-	return n.attr(name)
 }
 
 func attrsOf(n *xmlNode) []XMLAttr {

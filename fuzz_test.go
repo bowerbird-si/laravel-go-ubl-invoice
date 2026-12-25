@@ -1,6 +1,36 @@
 package ublinvoice
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
+
+// validInvoice is a document the schemas accept, for the tests that need one.
+func validInvoice() *Invoice {
+	line := NewInvoiceLine()
+	line.ID = Ptr("1")
+	line.InvoicedQuantity = dec("2")
+	line.LineExtensionAmount = dec("100.00")
+	line.Item = &Item{Name: Ptr("Advisory hours")}
+	line.Price = &Price{PriceAmount: dec("50.00")}
+	inv := NewInvoice()
+	inv.ID = Ptr("INV-2026-0001")
+	inv.IssueDate = Date(2026, time.January, 15)
+	inv.AccountingSupplierParty = &AccountingParty{Party: &Party{Name: Ptr("Acme Example BV")}}
+	inv.AccountingCustomerParty = &AccountingParty{Party: &Party{Name: Ptr("Beta Example NV")}}
+	inv.LegalMonetaryTotal = &LegalMonetaryTotal{PayableAmount: dec("100.00")}
+	inv.InvoiceLines = []*InvoiceLine{line}
+	return inv
+}
+
+// validInvoiceXML is what the generator writes for validInvoice.
+func validInvoiceXML() string {
+	xml, err := GenerateInvoice(validInvoice())
+	if err != nil {
+		panic(err)
+	}
+	return xml
+}
 
 // FuzzParse reads arbitrary bytes: the reader never panics, and a document it reads is written again
 // without a panic.

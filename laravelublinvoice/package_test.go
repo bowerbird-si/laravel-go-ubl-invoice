@@ -471,12 +471,8 @@ func TestRegisterInLaravelSnippet(t *testing.T) {
 	if !strings.Contains(res.Body, `currencyID="EUR"`) {
 		t.Fatalf("the currency of the configuration is not written:\n%s", res.Body)
 	}
-	// The service of the application has the configuration of the package.
-	service, err := laravelublinvoice.NewService(laravelublinvoice.DefaultConfig())
-	if err != nil {
-		t.Fatal(err)
-	}
-	service, err = laravelublinvoice.NewService(laravelublinvoice.Config{
+	// The service has the configuration it is built with.
+	service, err := laravelublinvoice.NewService(laravelublinvoice.Config{
 		CurrencyID:         "EUR",
 		MaxAttachmentBytes: ublinvoice.DefaultMaxAttachmentBytes,
 		Limits:             ublinvoice.Limits{MaxDepth: 32},

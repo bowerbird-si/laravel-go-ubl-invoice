@@ -75,14 +75,6 @@ func (n *xmlNode) textOf() *string {
 	return &s
 }
 
-func (n *xmlNode) textValue(space, local string) string {
-	c := n.child(space, local)
-	if c == nil {
-		return ""
-	}
-	return c.text
-}
-
 func (n *xmlNode) attr(name string) *string {
 	for _, a := range n.attrs {
 		if a.Name == name {
