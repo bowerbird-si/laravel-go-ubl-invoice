@@ -12,8 +12,8 @@ url = "https://github.com/num-num/ubl-invoice"
 [fixtures]
 # The fixtures come from their owner, the Rust port of num-num/ubl-invoice.
 # `scripts/kit parity sync` copies them into `path`; ability ids are shared.
-count = 179
-source = "github.com/bowerbird-si/laravel-rust-ubl-invoice@7f3de594d152de13b1a7024e80c6b14efe8657fe:conformance/fixtures"
+count = 183
+source = "github.com/bowerbird-si/laravel-rust-ubl-invoice@d2a6221a435e06bc4aa027a17e39e19d0384eefb:conformance/fixtures"
 path = "testdata/conformance"
 
 [parity]

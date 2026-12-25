@@ -404,8 +404,8 @@ func sortedKeysString(m map[string]string) []string {
 
 func TestConformanceRead(t *testing.T) {
 	cases := fixtureCases(t, "read")
-	if len(cases) != 76 {
-		t.Fatalf("%d cases, want 76", len(cases))
+	if len(cases) != 80 {
+		t.Fatalf("%d cases, want 80", len(cases))
 	}
 	reader := ublinvoice.NewReader()
 
@@ -413,21 +413,23 @@ func TestConformanceRead(t *testing.T) {
 	// the limit allows, and text that is not of the type the schema gives the element, where PHP
 	// reads the start of the text or rolls a date over.
 	refused := map[string]string{
-		"read-doctype":                 "ublinvoice: unsafe XML construct disallowed: XML DOCTYPE and DTD declarations are disallowed",
-		"read-declaration-latin-one":   "ublinvoice: unsupported XML version or encoding: only XML 1.0 in UTF-8 is read",
-		"read-depth-seventy":           "ublinvoice: XML nesting depth exceeds limit: depth exceeds 64",
-		"read-copy-indicator-yes":      "ublinvoice: malformed XML: cbc:CopyIndicator is not true or false",
-		"read-charge-indicator-yes":    "ublinvoice: malformed XML: cbc:ChargeIndicator is not true or false",
-		"read-charge-indicator-absent": "ublinvoice: malformed XML: cac:AllowanceCharge has no cbc:ChargeIndicator, which the UBL 2.1 schema requires",
-		"read-issue-date-impossible":   "ublinvoice: invalid date or time value: cbc:IssueDate is not a date",
-		"read-issue-date-unpadded":     "ublinvoice: invalid date or time value: cbc:IssueDate is not a date",
-		"read-issue-date-words":        "ublinvoice: invalid date or time value: cbc:IssueDate is not a date",
-		"read-issue-time-unpadded":     "ublinvoice: invalid date or time value: cbc:IssueTime is not a time",
-		"read-issue-time-midnight":     "ublinvoice: invalid date or time value: cbc:IssueTime is not a time",
-		"read-type-code-with-letters":  "ublinvoice: malformed XML: cbc:InvoiceTypeCode is not a whole number",
-		"read-amount-with-letters":     "ublinvoice: invalid numeric value: cbc:LineExtensionAmount is not a decimal number",
-		"read-amount-exponent":         "ublinvoice: invalid numeric value: cbc:LineExtensionAmount is not a decimal number",
-		"read-amount-comma":            "ublinvoice: invalid numeric value: cbc:LineExtensionAmount is not a decimal number",
+		"read-doctype":               "ublinvoice: unsafe XML construct disallowed: XML DOCTYPE and DTD declarations are disallowed",
+		"read-declaration-latin-one": "ublinvoice: unsupported XML version or encoding: only XML 1.0 in UTF-8 is read",
+		"read-depth-seventy":         "ublinvoice: XML nesting depth exceeds limit: depth exceeds 64",
+		// XML 1.0 requires the whitespace between the parts of the declaration; libxml reads it.
+		"read-declaration-without-space": "ublinvoice: malformed XML: malformed XML declaration",
+		"read-copy-indicator-yes":        "ublinvoice: malformed XML: cbc:CopyIndicator is not true or false",
+		"read-charge-indicator-yes":      "ublinvoice: malformed XML: cbc:ChargeIndicator is not true or false",
+		"read-charge-indicator-absent":   "ublinvoice: malformed XML: cac:AllowanceCharge has no cbc:ChargeIndicator, which the UBL 2.1 schema requires",
+		"read-issue-date-impossible":     "ublinvoice: invalid date or time value: cbc:IssueDate is not a date",
+		"read-issue-date-unpadded":       "ublinvoice: invalid date or time value: cbc:IssueDate is not a date",
+		"read-issue-date-words":          "ublinvoice: invalid date or time value: cbc:IssueDate is not a date",
+		"read-issue-time-unpadded":       "ublinvoice: invalid date or time value: cbc:IssueTime is not a time",
+		"read-issue-time-midnight":       "ublinvoice: invalid date or time value: cbc:IssueTime is not a time",
+		"read-type-code-with-letters":    "ublinvoice: malformed XML: cbc:InvoiceTypeCode is not a whole number",
+		"read-amount-with-letters":       "ublinvoice: invalid numeric value: cbc:LineExtensionAmount is not a decimal number",
+		"read-amount-exponent":           "ublinvoice: invalid numeric value: cbc:LineExtensionAmount is not a decimal number",
+		"read-amount-comma":              "ublinvoice: invalid numeric value: cbc:LineExtensionAmount is not a decimal number",
 	}
 	// What both refuse.
 	bothRefuse := map[string]bool{}
@@ -440,7 +442,8 @@ func TestConformanceRead(t *testing.T) {
 		"read-empty-namespace-prefix", "read-xml-in-another-case", "read-xmlns-prefix-in-a-name",
 		"read-no-whitespace-between-attributes", "read-markup-in-attribute-value",
 		"read-reference-after-the-root", "read-forbidden-character-in-comment",
-		"read-double-hyphen-in-comment",
+		"read-double-hyphen-in-comment", "read-namespace-name-with-a-space",
+		"read-namespace-name-with-a-newline", "read-attributes-one-expanded-name",
 	} {
 		bothRefuse[id] = true
 	}
@@ -509,19 +512,18 @@ func TestConformanceRead(t *testing.T) {
 				}
 			}
 
-		invoice := document.Invoice
-		switch id {
-		// libxml refuses these and the port reads them: a namespace name that is not a URI,
-		// `xml:space` with another value than default or preserve, and a processing instruction
-		// whose target begins with xml in another way than xml-stylesheet and xml-model
-		// (Migrating from PHP).
-		case "read-namespace-name-with-a-space", "read-xml-space-value", "read-instruction-target-xmlversion":
-			if textOf(expected["status"]) != "error" || invoice == nil || invoice.ID == nil ||
-				*invoice.ID != "INV-2026-0001" || len(invoice.InvoiceLines) != 1 {
-				t.Fatalf("case %s: PHP refused the document, and the port does not read it as it should", id)
-			}
-		// PHP throws a TypeError when cac:TaxTotal is absent; the port reads the document.
-		case "read-invoice-simple":
+			invoice := document.Invoice
+			switch id {
+			// libxml refuses these and the port reads them: `xml:space` with another value than default or
+			// preserve, and a processing instruction whose target begins with xml in another way than
+			// xml-stylesheet and xml-model (Migrating from PHP).
+			case "read-xml-space-value", "read-instruction-target-xmlversion":
+				if textOf(expected["status"]) != "error" || invoice == nil || invoice.ID == nil ||
+					*invoice.ID != "INV-2026-0001" || len(invoice.InvoiceLines) != 1 {
+					t.Fatalf("case %s: PHP refused the document, and the port does not read it as it should", id)
+				}
+			// PHP throws a TypeError when cac:TaxTotal is absent; the port reads the document.
+			case "read-invoice-simple":
 				if invoice == nil || invoice.ID == nil || *invoice.ID != "INV-2026-0001" || invoice.TaxTotal != nil ||
 					invoice.IssueTime != nil || len(invoice.InvoiceLines) != 1 {
 					t.Fatalf("case %s: the invoice is not read as the port reads it", id)

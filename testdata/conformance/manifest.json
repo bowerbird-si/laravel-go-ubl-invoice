@@ -21,9 +21,9 @@
         "codelists.json": 8,
         "decimal.json": 77,
         "number_formatter.json": 27,
-        "read.json": 76,
+        "read.json": 80,
         "validation.json": 22,
         "write.json": 46
     },
-    "total_cases": 179
+    "total_cases": 183
 }
