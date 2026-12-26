@@ -6,6 +6,8 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-26
+
 Requires Laravel for Go 0.5 for the `laravelublinvoice` package. The root package `ublinvoice` needs no framework and imports no third-party module.
 
 ### Added
