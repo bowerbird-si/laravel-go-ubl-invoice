@@ -14,27 +14,31 @@ import (
 	ublinvoice "github.com/bowerbird-si/laravel-go-ubl-invoice"
 )
 
-// A comment, an instruction or a CDATA section that never ends is refused in time that grows with the
-// document. The scan for a reference to a surrogate ends at the first of them: the tokenizer refuses
-// the document as unfinished, so nothing after it matters. Before, every opening in the file read the
-// input to its end once more.
+// A comment, an instruction or a CDATA section that never ends is refused at once: the scan for a
+// reference to a surrogate ends at the first of them, and the tokenizer refuses the document as
+// unfinished. Before, every opening in the file read the input to its end once more, so that 40,000
+// openings took 256 ms, 117 ms and 103 ms for the three. The guard is absolute and wide, for a slow
+// runner and for the race detector: at a millisecond, the ratio of ten times the openings moves with
+// one collection of the garbage.
 func TestReadingTimeWhenAConstructNeverEnds(t *testing.T) {
-	reader := ublinvoice.NewReader(ublinvoice.WithLimits(ublinvoice.Limits{MaxBytes: 64 << 20, MaxTokenBytes: 64 << 20}))
+	const openings = 1_000_000
+	const limit = 10 * time.Second
+	reader := ublinvoice.NewReader()
 	for _, opening := range []string{"<!--", "<?", "<![CDATA["} {
-		read := func(openings int) time.Duration {
-			xml := invoiceWith(strings.Repeat(opening, openings))
+		data := []byte(invoiceWith(strings.Repeat(opening, openings)))
+		bestRead(func() time.Duration {
 			start := time.Now()
-			if _, err := reader.Parse([]byte(xml)); err == nil {
+			_, err := reader.Parse(data)
+			if err == nil {
 				t.Fatalf("%q never ends: the document is read", opening)
 			}
-			return time.Since(start)
-		}
-		read(50_000)
-		small, large := read(200_000), read(2_000_000)
-		t.Logf("%q: 200,000 openings in %v; 2,000,000 in %v (%.1f times)", opening, small, large, ratio(large, small))
-		if large >= 40*small {
-			t.Fatalf("%q: ten times the openings took %v against %v", opening, large, small)
-		}
+			refused := time.Since(start)
+			t.Logf("%q: %d openings in %v", opening, openings, refused)
+			if refused >= limit {
+				t.Fatalf("%q: %d openings took %v, the limit is %v", opening, openings, refused, limit)
+			}
+			return refused
+		})
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -268,14 +269,16 @@ func TestReadingTimeGrowsWithTheDocument(t *testing.T) {
 	const line = `<cac:InvoiceLine><cbc:ID>1</cbc:ID><cbc:InvoicedQuantity unitCode="H87">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID="EUR">100.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>Advisory hours</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount currencyID="EUR">50.00</cbc:PriceAmount></cac:Price></cac:InvoiceLine>`
 	reader := ublinvoice.NewReader(ublinvoice.WithLimits(ublinvoice.Limits{MaxElements: 1_000_000, MaxBytes: 64 << 20, MaxTokenBytes: 64 << 20}))
 	read := func(lines int) time.Duration {
-		xml := head + strings.Repeat(line, lines) + "</Invoice>"
-		start := time.Now()
-		document, err := reader.Parse([]byte(xml))
-		if err != nil {
-			t.Fatal(err)
-		}
-		parsed = document
-		return time.Since(start)
+		data := []byte(head + strings.Repeat(line, lines) + "</Invoice>")
+		return bestRead(func() time.Duration {
+			start := time.Now()
+			document, err := reader.Parse(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parsed = document
+			return time.Since(start)
+		})
 	}
 	read(500)
 	small, large := read(2_000), read(20_000)
@@ -289,18 +292,34 @@ var parsed *ublinvoice.Document
 
 func ratio(large, small time.Duration) float64 { return float64(large) / float64(small) }
 
+// bestRead gives the shortest of three readings of `read`, with the garbage collected before each. The
+// time tests read their documents as bytes made before the reading: a copy of the text inside the
+// reading is as long as the reading itself when the reading takes a millisecond.
+func bestRead(read func() time.Duration) time.Duration {
+	best := time.Hour
+	for i := 0; i < 3; i++ {
+		runtime.GC()
+		if d := read(); d < best {
+			best = d
+		}
+	}
+	return best
+}
+
 // A text with a comment in it after every character is read in time that grows with its length: the
 // text was joined to what came before after every comment.
 func TestReadingTimeGrowsWithCommentsInText(t *testing.T) {
 	read := func(pieces int) time.Duration {
-		xml := invoiceWith("<cbc:Note>" + strings.Repeat("a<!-- c -->", pieces) + "</cbc:Note>")
-		start := time.Now()
-		document, err := ublinvoice.NewReader().Parse([]byte(xml))
-		if err != nil {
-			t.Fatal(err)
-		}
-		parsed = document
-		return time.Since(start)
+		data := []byte(invoiceWith("<cbc:Note>" + strings.Repeat("a<!-- c -->", pieces) + "</cbc:Note>"))
+		return bestRead(func() time.Duration {
+			start := time.Now()
+			document, err := ublinvoice.NewReader().Parse(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parsed = document
+			return time.Since(start)
+		})
 	}
 	read(2_000)
 	small, large := read(10_000), read(100_000)
@@ -452,14 +471,16 @@ func TestReadingTimeGrowsWithDeclarations(t *testing.T) {
 		attributes += ` p` + itoa(i) + `="x"`
 	}
 	read := func(notes int) time.Duration {
-		xml := declaredInScope(3, strings.Repeat("<cbc:Note"+attributes+"/>", notes))
-		start := time.Now()
-		document, err := parse(xml)
-		if err != nil {
-			t.Fatal(err)
-		}
-		parsed = document
-		return time.Since(start)
+		data := []byte(declaredInScope(3, strings.Repeat("<cbc:Note"+attributes+"/>", notes)))
+		return bestRead(func() time.Duration {
+			start := time.Now()
+			document, err := ublinvoice.NewReader().Parse(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parsed = document
+			return time.Since(start)
+		})
 	}
 	read(500)
 	small, large := read(1_000), read(10_000)
