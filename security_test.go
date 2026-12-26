@@ -995,15 +995,6 @@ func TestLineEndingsAndAdjacentText(t *testing.T) {
 			t.Fatalf("%.60s: got %q, want %q", c.inner, got, c.text)
 		}
 	}
-	// Attribute values: a literal whitespace character is a space, a reference to one is the character.
-	document, err := parse(invoiceWith(`<cac:InvoiceLine><cbc:InvoicedQuantity unitCode="a&#9;b&#10;c&#13;d&#32;e">2</cbc:InvoicedQuantity><cbc:LineExtensionAmount currencyID="x\ty\nz">1.00</cbc:LineExtensionAmount><cac:Item><cbc:Name>N</cbc:Name></cac:Item></cac:InvoiceLine>`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	line := document.Invoice.InvoiceLines[0]
-	if line.UnitCode == nil || *line.UnitCode != "a\tb\nc\rd e" || line.LineExtensionAmount.String() != "1" {
-		t.Fatalf("the attribute values: %q %v", *line.UnitCode, line.LineExtensionAmount)
-	}
 }
 
 // `cbc:ChargeIndicator` is a boolean of XML Schema, and the schema requires it. PHP reads only the

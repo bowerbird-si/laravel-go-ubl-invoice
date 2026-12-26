@@ -111,10 +111,14 @@ type expandedName struct {
 
 // treeReader builds the tree of a document within the limits, and refuses what PHP's parser refuses.
 type treeReader struct {
-	dec      *xml.Decoder
-	data     []byte
-	limits   Limits
-	bindings []nsBinding // in scope, the latest last
+	dec    *xml.Decoder
+	data   []byte
+	limits Limits
+	// The tokenizer that reads an attribute value again when the document writes a whitespace
+	// character and a reference in it, over `valueSource`. Made once, and reset for each.
+	valueSource  *bytes.Reader
+	valueDecoder *xml.Decoder
+	bindings     []nsBinding // in scope, the latest last
 	// The declarations each open element added, to take them out of the scope when it closes.
 	openDeclarations []int
 	elements         int
@@ -123,7 +127,18 @@ type treeReader struct {
 }
 
 func newTreeReader(data []byte, limits Limits) *treeReader {
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	return &treeReader{
+		dec:      newDecoder(bytes.NewReader(data)),
+		data:     data,
+		limits:   limits,
+		bindings: []nsBinding{{prefix: "xml", uri: xmlNamespace, namespace: 0}},
+	}
+}
+
+// newDecoder gives the tokenizer over a document, as this port reads every one: strict, with only the
+// five entities of XML known.
+func newDecoder(src io.Reader) *xml.Decoder {
+	dec := xml.NewDecoder(src)
 	dec.Strict = true
 	// Only the five entities of XML are known: any other reference is an error.
 	dec.Entity = map[string]string{}
@@ -135,12 +150,7 @@ func newTreeReader(data []byte, limits Limits) *treeReader {
 		}
 		return nil, errors.New("only UTF-8 is read")
 	}
-	return &treeReader{
-		dec:      dec,
-		data:     data,
-		limits:   limits,
-		bindings: []nsBinding{{prefix: "xml", uri: xmlNamespace, namespace: 0}},
-	}
+	return dec
 }
 
 func (r *treeReader) parseError(reason string) error {
@@ -282,11 +292,23 @@ func (r *treeReader) read() (*xmlNode, error) {
 			if err := flush(); err != nil {
 				return nil, err
 			}
-			node, err := r.start(t, len(stack), offset)
+			// The text of the tag is read for what the tokenizer does not check, and for the values of
+			// the attributes as the document writes them. A tag is refused in the order of the Rust
+			// port, so that one with more than one fault names the same: the declarations it puts in
+			// scope, its text, what it names, and then the count of the elements and the depth.
+			tag := r.data[before:offset]
+			tagErr := r.checkStartTag(tag, before)
+			if err := r.checkDeclarations(t, offset); err != nil {
+				return nil, err
+			}
+			if tagErr != nil {
+				return nil, tagErr
+			}
+			node, err := r.start(t, offset, tag)
 			if err != nil {
 				return nil, err
 			}
-			if err := r.checkStartTag(r.data[before:offset], before); err != nil {
+			if err := r.checkSize(len(stack), offset); err != nil {
 				return nil, err
 			}
 			if len(stack) == 0 {
@@ -447,7 +469,7 @@ func (r *treeReader) checkInstruction(t xml.ProcInst, before, after int64) error
 
 // checkStartTag reads over the text of an opening or self-closing tag, from its `<` to its `>`, as
 // encoding/xml accepted it, and refuses what the grammar of XML does not allow: an attribute that does
-// not follow whitespace.
+// not follow whitespace. It holds nothing of the tag.
 func (r *treeReader) checkStartTag(tag []byte, before int64) error {
 	i := 1
 	for i < len(tag) && isNameByte(tag[i]) {
@@ -499,6 +521,43 @@ func (r *treeReader) checkStartTag(tag []byte, before int64) error {
 	}
 }
 
+// attributeValues walks the text of a tag that encoding/xml and checkStartTag accepted, from one
+// attribute value to the next, in the order of the attributes. It holds nothing: a value stays where
+// the document writes it.
+type attributeValues struct {
+	tag []byte
+	at  int
+}
+
+// next gives the value of the next attribute as the document writes it, between its quotes, and its
+// quote; ok is false when the tag has no more.
+func (v *attributeValues) next() (text, quote []byte, ok bool) {
+	tag, i := v.tag, v.at
+	if i == 0 {
+		// Over the name of the element.
+		for i = 1; i < len(tag) && isNameByte(tag[i]); i++ {
+		}
+	}
+	for ; i < len(tag) && isSpaceByte(tag[i]); i++ {
+	}
+	if i >= len(tag) || tag[i] == '>' || tag[i] == '/' {
+		v.at = i
+		return nil, nil, false
+	}
+	// The name of the attribute, whitespace, the `=`, whitespace.
+	for ; i < len(tag) && isNameByte(tag[i]); i++ {
+	}
+	for ; i < len(tag) && isSpaceByte(tag[i]); i++ {
+	}
+	for i++; i < len(tag) && isSpaceByte(tag[i]); i++ {
+	}
+	quote, start := tag[i:i+1], i+1
+	for i++; i < len(tag) && tag[i] != quote[0]; i++ {
+	}
+	v.at = i + 1
+	return tag[start:i], quote, true
+}
+
 // isNameText reports whether a name is one as the ASCII part of XML writes it: a letter or an
 // underscore, then letters, digits, dots, dashes and underscores, or a character outside ASCII.
 func isNameText(name string) bool {
@@ -535,45 +594,64 @@ func (r *treeReader) parseErrorAt(reason string, offset int64) error {
 	return fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reason, offset)
 }
 
-// start checks an opening or self-closing tag against the limits, binds its namespace declarations
-// before any name is looked up, and builds the node.
-func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNode, error) {
-	r.elements++
-	if r.elements > r.limits.MaxElements {
-		return nil, fmt.Errorf("%w: more than %d elements (byte %d)", ErrElementLimitExceeded, r.limits.MaxElements, offset)
+// checkDeclarations refuses a tag that puts more namespace declarations in scope than
+// MaxNamespaceDeclarations, before anything in it is looked up, and one that declares more prefixes
+// than an element may have attributes.
+func (r *treeReader) checkDeclarations(t xml.StartElement, offset int64) error {
+	declared := 0
+	for _, a := range t.Attr {
+		if isDeclaration(a) {
+			declared++
+			if len(r.bindings)-1+declared > MaxNamespaceDeclarations {
+				return fmt.Errorf("%w: more than %d namespace declarations in scope (byte %d)", ErrNamespaceLimitExceeded, MaxNamespaceDeclarations, offset)
+			}
+		}
 	}
-	if depth >= r.limits.MaxDepth {
-		return nil, fmt.Errorf("%w: depth exceeds %d (byte %d)", ErrDepthLimitExceeded, r.limits.MaxDepth, offset)
+	if declared > r.limits.MaxAttributes {
+		return fmt.Errorf("%w: more than %d attributes on one element (byte %d)", ErrAttributeLimitExceeded, r.limits.MaxAttributes, offset)
 	}
+	return nil
+}
+
+// start checks the names of a tag and of its attributes against XML, binds its namespace declarations
+// before any name is looked up among them, and builds the node. `tag` is the text of the tag, for the
+// values of the attributes as the document writes them. It runs after checkDeclarations and
+// checkStartTag, and before checkSize.
+func (r *treeReader) start(t xml.StartElement, offset int64, tag []byte) (*xmlNode, error) {
 	// Every name is an XML name before anything is looked up in it.
 	if !isQName(t.Name.Space, t.Name.Local) {
 		return nil, r.parseError(reasonNotAName)
 	}
-	// The declarations of the element are counted before any name is looked up among them.
-	declared := 0
-	seen := make(map[xml.Name]struct{}, len(t.Attr))
-	for _, a := range t.Attr {
-		if !isQName(a.Name.Space, a.Name.Local) {
-			return nil, r.parseError(reasonNotAName)
-		}
+	if t.Name.Space == "xmlns" {
+		return nil, r.parseError(reasonReservedPrefixInUse)
+	}
+	// The attributes are taken in their order, as the Rust port takes them: two with one name, then
+	// a name that is not a name, and then the count. The limit ends the loop before the set of the
+	// names grows past it, so that a long tag costs no second large allocation.
+	capacity := len(t.Attr)
+	if limit := r.limits.MaxAttributes; limit < capacity {
+		capacity = limit + 1
+	}
+	seen := make(map[xml.Name]struct{}, capacity)
+	for count, a := range t.Attr {
 		if _, twice := seen[a.Name]; twice {
 			return nil, r.parseError("malformed attribute: two attributes with one name")
 		}
+		if !isQName(a.Name.Space, a.Name.Local) {
+			return nil, r.parseError(reasonNotAName)
+		}
 		seen[a.Name] = struct{}{}
-		if isDeclaration(a) {
-			declared++
+		if count+1 > r.limits.MaxAttributes {
+			return nil, fmt.Errorf("%w: more than %d attributes on one element (byte %d)", ErrAttributeLimitExceeded, r.limits.MaxAttributes, offset)
 		}
 	}
-	if len(r.bindings)-1+declared > MaxNamespaceDeclarations {
-		return nil, fmt.Errorf("%w: more than %d namespace declarations in scope (byte %d)", ErrNamespaceLimitExceeded, MaxNamespaceDeclarations, offset)
-	}
-	if len(t.Attr) > r.limits.MaxAttributes {
-		return nil, fmt.Errorf("%w: more than %d attributes on one element (byte %d)", ErrAttributeLimitExceeded, r.limits.MaxAttributes, offset)
-	}
+	// The declarations are counted against the cap in checkDeclarations; they are bound here.
+	declared := 0
 	for _, a := range t.Attr {
 		if !isDeclaration(a) {
 			continue
 		}
+		declared++
 		prefix := a.Name.Local
 		if a.Name.Space == "" {
 			prefix = ""
@@ -623,7 +701,10 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 		return nil, err
 	}
 	node.space, node.local = space, t.Name.Local
+	values := attributeValues{tag: tag}
 	for _, a := range t.Attr {
+		// Every attribute has its value in the text of the tag, a declaration too.
+		written, quote, _ := values.next()
 		if isDeclaration(a) {
 			continue
 		}
@@ -648,19 +729,96 @@ func (r *treeReader) start(t xml.StartElement, depth int, offset int64) (*xmlNod
 			expanded[name] = struct{}{}
 			continue
 		}
-		if !utf8.ValidString(a.Value) {
+		// The value as XML reads it: references decoded, and a whitespace character written in it a
+		// space, as libxml reads it, where a reference to one is the character.
+		value := a.Value
+		if strings.ContainsAny(value, "\t\r\n") {
+			value = r.attributeValue(value, written, quote)
+		}
+		if !utf8.ValidString(value) {
 			return nil, fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonNotUTF8, offset)
 		}
-		if !isXMLCharacterData(a.Value) {
+		if !isXMLCharacterData(value) {
 			return nil, fmt.Errorf("%w: %s (byte %d)", ErrMalformedXML, reasonForbiddenChar, offset)
 		}
-		r.textBytes += len(a.Name.Local) + len(a.Value)
+		r.textBytes += len(a.Name.Local) + len(value)
 		if int64(r.textBytes) > int64(r.limits.MaxTokenBytes) {
 			return nil, fmt.Errorf("%w: more than %d bytes of text", ErrTokenTooLarge, r.limits.MaxTokenBytes)
 		}
-		node.attrs = append(node.attrs, XMLAttr{Name: a.Name.Local, Value: a.Value})
+		node.attrs = append(node.attrs, XMLAttr{Name: a.Name.Local, Value: value})
 	}
 	return node, nil
+}
+
+// checkSize refuses an element past the count and the depth the limits allow. It runs last, so that a
+// tag with a fault names that fault and not a limit.
+func (r *treeReader) checkSize(depth int, offset int64) error {
+	r.elements++
+	if r.elements > r.limits.MaxElements {
+		return fmt.Errorf("%w: more than %d elements (byte %d)", ErrElementLimitExceeded, r.limits.MaxElements, offset)
+	}
+	if depth >= r.limits.MaxDepth {
+		return fmt.Errorf("%w: depth exceeds %d (byte %d)", ErrDepthLimitExceeded, r.limits.MaxDepth, offset)
+	}
+	return nil
+}
+
+// attributeValue gives the value of an attribute as XML reads it: the references decoded, as the
+// tokenizer did, and a tab, a line feed or a carriage return written in the value a space, as libxml
+// reads it. A reference to one of those characters is the character. `written` is the value as the
+// document writes it, between its `quote`, and `decoded` what the tokenizer made of it. It runs only
+// for a value with one of those characters in it, and it holds on to nothing but one tokenizer, which
+// every attribute of the document shares: a document of such values costs no more than its size.
+func (r *treeReader) attributeValue(decoded string, written, quote []byte) string {
+	if !bytes.ContainsAny(written, "\t\r\n") {
+		// The characters come from references: each is the character.
+		return decoded
+	}
+	value := make([]byte, 0, len(written))
+	for i := 0; i < len(written); i++ {
+		c := written[i]
+		if c != '\t' && c != '\n' && c != '\r' {
+			value = append(value, c)
+			continue
+		}
+		// A carriage return and a line feed are one line end, and so one space.
+		value = append(value, ' ')
+		if c == '\r' && i+1 < len(written) && written[i+1] == '\n' {
+			i++
+		}
+	}
+	if !bytes.ContainsRune(value, '&') {
+		// No reference in it: the value is the text as it stands now.
+		return string(value)
+	}
+	// With a reference in it, the value is read again by the tokenizer, as every attribute value is,
+	// in a tag of its own with the same quote.
+	document := append([]byte("<a v="), quote...)
+	document = append(document, value...)
+	document = append(document, quote...)
+	document = append(document, '/')
+	document = append(document, '>')
+	// The tokenizer is one for the whole document. It reads the two tokens of the tag, so that it is
+	// at rest for the next value, and it is dropped when it fails.
+	if r.valueDecoder == nil {
+		r.valueSource = bytes.NewReader(document)
+		r.valueDecoder = newDecoder(r.valueSource)
+	} else {
+		r.valueSource.Reset(document)
+	}
+	tok, err := r.valueDecoder.RawToken()
+	if err == nil {
+		_, err = r.valueDecoder.RawToken()
+	}
+	if err != nil {
+		r.valueSource, r.valueDecoder = nil, nil
+		return decoded
+	}
+	start, ok := tok.(xml.StartElement)
+	if !ok || len(start.Attr) != 1 {
+		return decoded
+	}
+	return start.Attr[0].Value
 }
 
 // isNamespaceName reports whether a namespace name is a URI by the characters PHP's parser, libxml,
@@ -855,7 +1013,13 @@ func isXMLCharacterData(text string) bool {
 func surrogateReferenceAt(data []byte) (int, bool) {
 	for i := 0; i+2 < len(data); i++ {
 		if data[i] == '<' {
-			if end := referenceIsText(data, i); end > i {
+			// A comment, an instruction or a CDATA section holds references as text. One that never
+			// ends makes the document unfinished, which the tokenizer refuses: the scan ends there,
+			// so that a file of such openings is not read to its end once per opening.
+			if end, construct := textConstruct(data, i); construct {
+				if end < 0 {
+					return 0, false
+				}
 				i = end - 1
 				continue
 			}
@@ -888,25 +1052,34 @@ func surrogateReferenceAt(data []byte) (int, bool) {
 	return 0, false
 }
 
-// referenceIsText gives the offset after a construct that starts at `start` and in which references
-// are text: a CDATA section, a comment or a processing instruction; `start` when it is none of them
-// or never ends.
-func referenceIsText(data []byte, start int) int {
+// The openings and the ends of the three constructs that hold references as text.
+var (
+	cdataOpening = []byte("<![CDATA[")
+	cdataEnd     = []byte("]]>")
+	commentEnd   = []byte("-->")
+	instEnd      = []byte("?>")
+)
+
+// textConstruct gives the offset after a construct that starts at `start` and holds references as
+// text: a CDATA section, a comment or a processing instruction. It gives -1 when the construct never
+// ends, and false when `start` is none of them. One pass over the input walks from each to the next:
+// a construct that never ends is not walked again by the next opening in it.
+func textConstruct(data []byte, start int) (int, bool) {
 	var closing []byte
 	switch {
-	case bytes.HasPrefix(data[start:], []byte("<![CDATA[")):
-		closing = []byte("]]>")
+	case bytes.HasPrefix(data[start:], cdataOpening):
+		closing = cdataEnd
 	case bytes.HasPrefix(data[start:], []byte("<!--")):
-		closing = []byte("-->")
+		closing = commentEnd
 	case bytes.HasPrefix(data[start:], []byte("<?")):
-		closing = []byte("?>")
+		closing = instEnd
 	default:
-		return start
+		return 0, false
 	}
 	if end := bytes.Index(data[start:], closing); end >= 0 {
-		return start + end + len(closing)
+		return start + end + len(closing), true
 	}
-	return start
+	return -1, true
 }
 
 func digitValue(c byte, base int) int {
