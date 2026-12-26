@@ -13,7 +13,7 @@ The configuration, the limits, the errors and the code lists of `laravel-go-ubl-
 | `AllowFileAttachments` | `false` | Whether the service may read a local file for an attachment |
 | `Limits` | `DefaultLimits()` | What the reader takes of a document: the rows below |
 
-`ublinvoice.DefaultLimits()` has these values, and `ublinvoice.Limits` is the same in the root package:
+`ublinvoice.DefaultLimits()` has these values:
 
 | Field | Default | Meaning |
 | --- | --- | --- |

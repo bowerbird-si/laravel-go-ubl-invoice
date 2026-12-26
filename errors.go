@@ -30,8 +30,8 @@ var (
 	// ErrAttributeLimitExceeded indicates that an XML element has more attributes than MaxAttributes.
 	ErrAttributeLimitExceeded = errors.New("ublinvoice: XML attribute count exceeds limit")
 
-	// ErrTokenTooLarge indicates that a single XML text, attribute, comment, or
-	// processing-instruction token exceeds MaxTokenBytes.
+	// ErrTokenTooLarge indicates that the text of the document, character data and attribute values
+	// together, exceeds MaxTokenBytes.
 	ErrTokenTooLarge = errors.New("ublinvoice: XML token exceeds maximum byte limit")
 
 	// ErrUnsupportedDocument indicates that the XML root element is not a UBL

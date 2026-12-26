@@ -526,9 +526,7 @@ func (tc *TaxCategory) EffectiveID() *string {
 	if tc.ID != nil && *tc.ID != "" && *tc.ID != "0" {
 		return tc.ID
 	}
-	// Note: in PHP `!empty("0")` is false! Wait: in SimpleInvoiceTest.php line 114,
-	// `setId(0)` sets `$this->id = "0"` and `percent = .21`. In PHP `!empty("0")` is false,
-	// so PHP falls through to Percent > 0 -> "S"! Match PHP's exact `!empty($this->id)` rule.
+	// An ID of "0" counts as empty, as in PHP, so the percent decides.
 	if tc.Percent != nil {
 		return Ptr(effectiveTaxCategoryID(*tc.Percent))
 	}

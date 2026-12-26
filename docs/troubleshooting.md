@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Find the error you got, what caused it and what to change. A validation error prints as `ublinvoice: validation error (<field>): <message>`; the tables give the message. No error holds the text of a document.
+Find the error you got, what caused it and what to change. A validation error prints as `ublinvoice: validation error: <message>`, or as `ublinvoice: validation error (<field>): <message>` when it names the field; the tables give the message. No error holds the text of a document.
 
 ## The generator refuses the document
 
@@ -22,7 +22,7 @@ Find the error you got, what caused it and what to change. A validation error pr
 | `cbc:ID has no attribute listID in UBL 2.1` and the same for another element or attribute | An attribute the schema does not declare on the element. An identifier has the `scheme` attributes, a code the `list` attributes, and `cbc:CompanyLegalForm` has `languageID` and `languageLocaleID` | Use an attribute of the schema, such as `schemeID` or `languageID` |
 | `ublinvoice: invalid base64 data: …` | The text of an attachment is not base64. PHP writes it as it is | Put the bytes into `Attachment.Base64Content`, as `base64.StdEncoding.EncodeToString` gives them |
 | `cbc:Note contains a character XML 1.0 does not allow (U+000B)` and the same for another element | A value holds a control character that XML 1.0 does not allow | Remove the character before you set the value |
-| `cbc:ID has an attribute name that is not an XML name without a prefix`, `cbc:ID has two attributes with the same name` | A bad attribute in an `IDAttributes`, `PercentAttributes` or another list of `XMLAttr` | Give each attribute an XML name, once |
+| `cbc:ID has an attribute name that is not an XML name without a prefix`, `cbc:ID has two attributes with the same name` | A bad attribute in an `IDAttributes`, a `PaymentMeansCodeAttributes` or another list of `XMLAttr` | Give each attribute an XML name, once |
 
 ## The document differs from what PHP writes
 
@@ -57,7 +57,7 @@ Find the error you got, what caused it and what to change. A validation error pr
 
 A document without `cbc:TaxTotal` is read here; PHP throws a `TypeError` for it. A document without an issue date has `IssueDate == nil`; PHP returns the current date and time.
 
-Where the schema has an element once and a document has it more than once, the reader keeps the first, as PHP does, except for `cac:TaxTotal`. A document in a tax currency has two, and nothing in UBL says which comes first: `TaxTotals[0]` is the first whose amount is in the document currency, and otherwise the first. PHP throws a `TypeError` for two `cac:OrderReference` and keeps the last of two `cac:TaxCategory` in a tax subtotal; the port keeps the first. A `Note`, a `PaymentTerms`, a `PartyTaxScheme`, a `Delivery` and the other repeated elements that the model has once are the first of the document.
+Where the schema has an element once and a document has it more than once, the reader keeps the first, as PHP does, except for `cac:TaxTotal`. A document in a tax currency has two, and nothing in UBL says which comes first: `TaxTotal` is the first whose amount is in the document currency, and otherwise the first. PHP throws a `TypeError` for two `cac:OrderReference` and keeps the last of two `cac:TaxCategory` in a tax subtotal; the port keeps the first. A `Note`, a `PaymentTerms`, a `PartyTaxScheme`, a `Delivery` and the other repeated elements that the model has once are the first of the document.
 
 ## Attachments
 
