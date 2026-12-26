@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -211,12 +212,19 @@ func (r *Reader) ParseReader(src io.Reader) (*Document, error) {
 		return nil, fmt.Errorf("%w: reader is nil", ErrMalformedXML)
 	}
 	limits := r.Limits()
-	data, err := io.ReadAll(io.LimitReader(src, limits.MaxBytes+1))
+	// One byte over the limit says that the stream is over it, where the limit leaves room for one.
+	read := limits.MaxBytes
+	if read < math.MaxInt64 {
+		read++
+	}
+	data, err := io.ReadAll(io.LimitReader(src, read))
 	if err != nil {
 		if errors.Is(err, ErrInputTooLarge) {
 			return nil, err
 		}
-		return nil, fmt.Errorf("%w: %v", ErrMalformedXML, err)
+		// The error of the source is kept as it is, for errors.Is: a read that was cancelled is not
+		// the document's fault.
+		return nil, fmt.Errorf("%w: reading the stream: %w", ErrMalformedXML, err)
 	}
 	if int64(len(data)) > limits.MaxBytes {
 		return nil, fmt.Errorf("%w: stream exceeds %d-byte limit", ErrInputTooLarge, limits.MaxBytes)

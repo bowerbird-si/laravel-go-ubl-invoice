@@ -172,13 +172,13 @@ func (s *Service) ParseUpload(upload *web.Upload, opts ...ublinvoice.ReaderOptio
 	}
 	file, err := upload.Open()
 	if err != nil {
-		return nil, fmt.Errorf("%w: open upload: %v", ublinvoice.ErrAttachmentIO, err)
+		return nil, fmt.Errorf("%w: open upload: %w", ublinvoice.ErrAttachmentIO, err)
 	}
 	defer file.Close()
 
 	info, err := file.Stat()
 	if err != nil {
-		return nil, fmt.Errorf("%w: stat upload: %v", ublinvoice.ErrAttachmentIO, err)
+		return nil, fmt.Errorf("%w: stat upload: %w", ublinvoice.ErrAttachmentIO, err)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%w: upload is not a regular file", ublinvoice.ErrAttachmentIO)

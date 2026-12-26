@@ -169,7 +169,7 @@ func (g *Generator) readAttachmentFile(path string) ([]byte, string, error) {
 		if os.IsNotExist(err) {
 			return nil, "", validationErr("FilePath", "Attachment at filePath does not exist")
 		}
-		return nil, "", fmt.Errorf("%w: %v", ErrAttachmentIO, err)
+		return nil, "", fmt.Errorf("%w: %w", ErrAttachmentIO, err)
 	}
 	if !info.Mode().IsRegular() {
 		return nil, "", fmt.Errorf("%w: attachment path is not a regular file", ErrAttachmentIO)
@@ -179,12 +179,18 @@ func (g *Generator) readAttachmentFile(path string) ([]byte, string, error) {
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %v", ErrAttachmentIO, err)
+		return nil, "", fmt.Errorf("%w: %w", ErrAttachmentIO, err)
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, g.cfg.maxAttachmentBytes+1))
+	// One byte over the limit says that the file grew since it was measured, where the limit leaves
+	// room for one: with the largest limit the whole file is read.
+	read := g.cfg.maxAttachmentBytes
+	if read < math.MaxInt64 {
+		read++
+	}
+	data, err := io.ReadAll(io.LimitReader(file, read))
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: %v", ErrAttachmentIO, err)
+		return nil, "", fmt.Errorf("%w: %w", ErrAttachmentIO, err)
 	}
 	if int64(len(data)) > g.cfg.maxAttachmentBytes {
 		return nil, "", fmt.Errorf("%w: exceeds %d-byte limit", ErrAttachmentTooLarge, g.cfg.maxAttachmentBytes)
