@@ -5,7 +5,7 @@ Install the module, generate a UBL 2.1 invoice, read it back, and register the p
 ## Prerequisites
 
 - Go 1.27 or newer.
-- Laravel for Go 0.5 when you use the `laravelublinvoice` package. The root package needs no framework.
+- Laravel for Go v0.7.0 when you use the `laravelublinvoice` package. The root package needs no framework.
 
 ## Installation
 

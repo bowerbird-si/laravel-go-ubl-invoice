@@ -6,6 +6,43 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
+Requires `go.laravel.com` v0.7.0 (was v0.5.0).
+
+### Changed
+
+- **Breaking:** requires `go.laravel.com` v0.7.0 (was v0.5.0).
+
+### Migration from 0.1
+
+Before, your application's `go.mod` listed:
+
+```go
+require (
+    github.com/bowerbird-si/laravel-go-ubl-invoice v0.1.0
+    go.laravel.com v0.5.0
+)
+```
+
+Update both dependencies:
+
+```sh
+go get go.laravel.com@v0.7.0 github.com/bowerbird-si/laravel-go-ubl-invoice@v0.2.0
+go mod tidy
+```
+
+After, your `go.mod` should list:
+
+```go
+require (
+    github.com/bowerbird-si/laravel-go-ubl-invoice v0.2.0
+    go.laravel.com v0.7.0
+)
+```
+
+No package API changes are needed.
+
 ## [0.1.0] - 2026-12-26
 
 Requires Laravel for Go 0.5 for the `laravelublinvoice` package. The root package `ublinvoice` needs no framework and imports no third-party module.
